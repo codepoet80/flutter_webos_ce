@@ -75,9 +75,10 @@ Future<File> _package(
 ) async {
   progress('Compiling the app');
   final app = await compileApp(sdk, project, confirm: confirm, debug: debug);
+  final covered = {for (final plugin in app.webosPlugins) plugin.implements};
   final platformPlugins = [
     for (final plugin in app.nativePlugins)
-      if (!plugin.ffi) plugin.name,
+      if (!plugin.ffi && !covered.contains(plugin.implements)) plugin.name,
   ];
   if (platformPlugins.isNotEmpty) {
     stderr.writeln(

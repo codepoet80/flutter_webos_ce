@@ -60,6 +60,10 @@ and much slower than a release one, and stays installed until you install a `bui
 VM service listens on the phone itself, behind a random code that is written to the app's log.
 The command is `flutter_webos_ce run`; `flutter run` does not know about webOS.
 
+Two things work differently from `flutter run`. The app's `print` output is not shown; it is in the
+app's log (see [Reporting a problem](#reporting-a-problem)). And after a hot restart (`R`), the
+[webOS plugins](#plugins) are no longer registered: quit and run again.
+
 ## Settings
 
 All optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
@@ -104,9 +108,41 @@ FFI plugins that build their code with CMake (`ffiPlugin: true`) are built too, 
 Android SDK. Only libraries in the sysroot can be linked, so a plugin that looks for a desktop
 library will not build; `skip_native` leaves it out.
 
+## Plugins
+
+A plugin's desktop side is written for GTK, which webOS does not have, so it needs a webOS side of
+its own, in Dart. This repository has:
+
+| Plugin | Add | |
+| --- | --- | --- |
+| `url_launcher` | `url_launcher_webos` | `http`, `https`, `mailto` and `tel` links |
+
+```yaml
+dependencies:
+  url_launcher_webos:
+    git:
+      url: https://github.com/hanskokx/flutter_webos_ce.git
+      path: packages/url_launcher_webos
+```
+
+To write one, name a class with a static `registerWith()` in the package's pubspec, as for any
+other platform. Flutter's own tool passes over the `webos` entry.
+
+```yaml
+flutter:
+  plugin:
+    implements: url_launcher
+    platforms:
+      webos:
+        dartPluginClass: UrlLauncherWebOS
+```
+
+To call a webOS service, use `WebOSBus` from `packages/webos_bus`. Code in C or C++ can be called
+through FFI.
+
 ## Not supported
 
-Hot reload outside Lunacy, plugins that need a platform side, audio recording,
+Hot reload outside Lunacy, plugins with a desktop side and no webOS one, audio recording,
 sharing the clipboard with other apps, and input methods that compose words. Plugins
 written in Dart are compiled in, but each needs trying on a device.
 

@@ -1,1 +1,6 @@
 include: package:lints/recommended.yaml
+
+# Flutter packages, each analyzed in its own folder.
+analyzer:
+  exclude:
+    - packages/**

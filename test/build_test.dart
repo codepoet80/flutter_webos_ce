@@ -126,6 +126,29 @@ void main() {
     expect(header[18], 40, reason: 'built for ARM');
   }, timeout: const Timeout(Duration(minutes: 8)));
 
+  test("a package's webOS class is registered in the build", () async {
+    final root = Directory.systemTemp.createTempSync('build');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final project = '${root.path}/links_app';
+    await Process.run('flutter', ['create', '--platforms', 'linux', project]);
+    final added = await Process.run('flutter', [
+      'pub',
+      'add',
+      'url_launcher',
+      'url_launcher_webos:{"path":"${Directory.current.path}/packages/url_launcher_webos"}',
+    ], workingDirectory: project);
+    expect(added.exitCode, 0, reason: '${added.stderr}');
+    await build(
+      Directory(project),
+      output: Directory('${root.path}/out'),
+      assumeYes: false,
+    );
+    final registrant = File(
+      '$project/build/webos/intermediates/webos_plugin_registrant.dart',
+    ).readAsStringSync();
+    expect(registrant, contains('UrlLauncherWebOS.registerWith();'));
+  }, timeout: const Timeout(Duration(minutes: 8)));
+
   test("an app's native code is packaged and named to the engine", () async {
     final root = Directory.systemTemp.createTempSync('build');
     addTearDown(() => root.deleteSync(recursive: true));

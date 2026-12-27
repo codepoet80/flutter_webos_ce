@@ -7,10 +7,19 @@ import 'package:yaml/yaml.dart';
 import 'downloads.dart';
 import 'errors.dart';
 import 'flutter_sdk.dart';
+import 'plugins.dart';
 
 /// A plugin with native code for Linux.
 class NativePlugin {
-  NativePlugin({required this.name, required this.path, required this.ffi});
+  NativePlugin({
+    required this.name,
+    required this.path,
+    required this.ffi,
+    required this.implements,
+  });
+
+  /// The plugin this is the desktop side of: itself, or the one it names.
+  final String implements;
 
   final String name;
   final Directory path;
@@ -26,7 +35,10 @@ class CompiledApp {
     required this.icudtl,
     required this.fonts,
     required this.nativePlugins,
+    this.webosPlugins = const [],
   });
+
+  final List<WebOSPlugin> webosPlugins;
 
   /// The Dart code compiled for ARM. A debug build has none: its assets hold
   /// the code for the engine to compile.
@@ -67,8 +79,20 @@ List<NativePlugin> nativePluginsOf(Directory project) {
           name: '${plugin['name']}',
           path: Directory('${plugin['path']}'),
           ffi: _isFfi('${plugin['path']}'),
+          implements: _implements('${plugin['path']}') ?? '${plugin['name']}',
         ),
   ];
+}
+
+String? _implements(String path) {
+  final pubspec = File(p.join(path, 'pubspec.yaml'));
+  if (!pubspec.existsSync()) return null;
+  if (loadYaml(pubspec.readAsStringSync()) case {
+    'flutter': {'plugin': {'implements': final String implements}},
+  }) {
+    return implements;
+  }
+  return null;
 }
 
 bool _isFfi(String path) {
@@ -128,6 +152,7 @@ Future<CompiledApp> compileApp(
   final work = Directory(p.join(root, 'build', 'webos', 'intermediates'))
     ..createSync(recursive: true);
   final dill = p.join(work.path, 'app.dill');
+  final webos = webosPlugins(findPackageConfig(project));
   await _run(p.join(dart, 'bin', 'dartaotruntime'), [
     p.join(dart, 'bin', 'snapshots', 'frontend_server_aot.dart.snapshot'),
     '--sdk-root',
@@ -144,7 +169,7 @@ Future<CompiledApp> compileApp(
     findPackageConfig(project).path,
     '--output-dill',
     dill,
-    ...registrantArguments(project),
+    ...registrantArguments(project, plugins: webos, work: work),
     'package:$name/main.dart',
   ], folder: root);
   final assets = Directory(p.join(root, 'build', 'flutter_assets'));
@@ -169,13 +194,18 @@ Future<CompiledApp> compileApp(
     icudtl: File(p.join(cache, 'artifacts', 'engine', host, 'icudtl.dat')),
     fonts: Directory(p.join(cache, 'artifacts', 'material_fonts')),
     nativePlugins: nativePluginsOf(project),
+    webosPlugins: webos,
   );
 }
 
 /// What the frontend compiler needs to call each Dart plugin's registerWith(),
 /// as `flutter build` passes it. `flutter build bundle` writes the file.
-List<String> registrantArguments(Directory project) {
-  final file = File(
+List<String> registrantArguments(
+  Directory project, {
+  List<WebOSPlugin> plugins = const [],
+  Directory? work,
+}) {
+  var file = File(
     p.join(
       p.absolute(project.path),
       '.dart_tool',
@@ -183,7 +213,14 @@ List<String> registrantArguments(Directory project) {
       'dart_plugin_registrant.dart',
     ),
   );
-  if (!file.existsSync()) return const [];
+  final flutters = file.existsSync() ? file : null;
+  if (plugins.isNotEmpty) {
+    final source = webosRegistrant(flutters?.readAsStringSync(), plugins);
+    file = File(p.join(work!.absolute.path, 'webos_plugin_registrant.dart'))
+      ..writeAsStringSync(source);
+  } else if (flutters == null) {
+    return const [];
+  }
   final uri = file.uri.toString();
   return [
     '--source',
