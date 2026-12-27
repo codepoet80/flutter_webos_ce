@@ -117,6 +117,7 @@ its own, in Dart. This repository has:
 | --- | --- | --- |
 | `url_launcher` | `url_launcher_webos` | `http`, `https`, `mailto` and `tel` links |
 | `package_info_plus` | `package_info_plus_webos` | name, ID, version and build number |
+| `flutter_secure_storage` | `flutter_secure_storage_webos` | webOS's key manager; a value up to about 2 KB |
 
 ```yaml
 dependencies:
