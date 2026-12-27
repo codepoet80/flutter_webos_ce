@@ -4,7 +4,7 @@ version: 0.1.0
 repository: https://github.com/hanskokx/flutter_webos_ce
 publish_to: none
 environment:
-  sdk: ^3.14.0
+  sdk: ^3.11.0
 executables:
   flutter_webos_ce:
 dependencies:

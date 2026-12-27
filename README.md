@@ -13,7 +13,11 @@ drawing in software on the TouchPad. Reports from real devices are welcome; see
 ## Requirements
 
 - macOS. Linux should work but has not been tried.
-- Flutter 3.50.3 exactly: the tool downloads the ARM engine that matches it.
+- Flutter 3.41 (Dart 3.11) or newer. The tool downloads the ARM engine that matches your version, from
+  [ardera/flutter-ci](https://github.com/ardera/flutter-ci/releases), and checks it against the
+  SHA-256 GitHub gives for it. A version with no published engine cannot be built. Only 3.50.3
+  has been tried; if another breaks, please
+  [open an issue](https://github.com/hanskokx/flutter_webos_ce/issues).
 - An Android NDK, for its compiler. `ANDROID_NDK_HOME` names one; otherwise the newest under
   `ANDROID_HOME` or the usual SDK folder is used.
 
@@ -29,7 +33,8 @@ Then, in your Flutter project (after `flutter pub get`):
 The package is written to `build/webos/`. `-o <dir>` writes it elsewhere.
 
 The first build asks before downloading the engine, Debian's C and C++ libraries and Dart's ARM
-compiler. The files it downloads itself are checked by SHA-256 and kept in
+compiler. The files it downloads itself are checked by SHA-256 (for Flutter versions other than 3.50.3, the
+engine's is looked up on GitHub) and kept in
 `~/.cache/flutter_webos_ce` (or `FLUTTER_WEBOS_CE_CACHE`). `--yes` downloads without asking.
 
 ## Install on a device
@@ -89,6 +94,9 @@ platform side, audio recording, copy and paste, and input methods that compose w
 written in Dart are compiled in, but each needs trying on a device.
 
 ## Reporting a problem
+
+Open an [issue](https://github.com/hanskokx/flutter_webos_ce/issues). A failed build prints what
+to include.
 
 The app writes a log to `/media/internal/<app id>.log`, on the device's USB drive; the previous
 start's is `<app id>.log.old`. Send both, with the device, its webOS version and what you saw.

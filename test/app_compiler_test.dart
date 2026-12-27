@@ -16,24 +16,6 @@ void main() {
     ..createSync(recursive: true)
     ..writeAsStringSync(text);
 
-  test('a Flutter version without an engine names the one that has', () async {
-    final sdk = FlutterSdk(
-      root: root,
-      engineRevision: 'abc123',
-      dartVersion: '3.0.0',
-    );
-    await expectLater(
-      compileApp(sdk, root, confirm: (_) => false),
-      throwsA(
-        isA<BuildError>().having(
-          (e) => e.message,
-          'message',
-          allOf(contains('abc123'), contains(engineRevision)),
-        ),
-      ),
-    );
-  });
-
   test('a workspace member uses the package config above it', () {
     final config = write('.dart_tool/package_config.json', '{}');
     final member = Directory('${root.path}/packages/app')

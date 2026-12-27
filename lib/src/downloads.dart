@@ -93,7 +93,8 @@ bool confirmDownloads(
 }
 
 class Cache {
-  Cache(this.root, {required this.confirm, this._client});
+  Cache(this.root, {required this.confirm, HttpClient? client})
+    : _client = client;
 
   final Directory root;
   final bool Function(List<Download>) confirm;

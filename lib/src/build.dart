@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'app_compiler.dart';
 import 'config.dart';
 import 'downloads.dart';
+import 'engines.dart';
 import 'errors.dart';
 import 'flutter_sdk.dart';
 import 'fonts.dart';
@@ -48,6 +49,24 @@ Future<File> build(
       confirmDownloads(missing, assumeYes: assumeYes);
   // The app comes first: what is wrong with it shows before anything is downloaded.
   final sdk = await FlutterSdk.locate();
+  if (sdk.engineRevision != engineRevision) {
+    progress('Note: this Flutter version has not been tried with this tool');
+  }
+  return reportingFailures(
+    sdk,
+    () => _package(project, output, config, ndk, sdk, confirm, progress!),
+  );
+}
+
+Future<File> _package(
+  Directory project,
+  Directory output,
+  ProjectConfig config,
+  Directory ndk,
+  FlutterSdk sdk,
+  bool Function(List<Download>) confirm,
+  void Function(String step) progress,
+) async {
   progress('Compiling the app');
   final app = await compileApp(sdk, project, confirm: confirm);
   if (app.nativePlugins.isNotEmpty) {
@@ -60,7 +79,7 @@ Future<File> build(
   progress('Preparing the runtime');
   final runtime = await buildRuntime(
     cache: Cache(cacheRoot, confirm: confirm),
-    engineRevision: engineRevision,
+    engineRevision: sdk.engineRevision,
     ndk: ndk,
   );
 

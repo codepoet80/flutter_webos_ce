@@ -75,12 +75,6 @@ Future<CompiledApp> compileApp(
   Directory project, {
   required bool Function(List<Download>) confirm,
 }) async {
-  if (sdk.engineRevision != engineRevision) {
-    throw BuildError(
-      'Your Flutter uses engine ${sdk.engineRevision}, which has no webOS engine yet. '
-      'Supported: $engineRevision (Flutter 3.50.3).',
-    );
-  }
   final root = p.absolute(project.path);
   final pubspec = File(p.join(root, 'pubspec.yaml')).readAsStringSync();
   final name = RegExp(

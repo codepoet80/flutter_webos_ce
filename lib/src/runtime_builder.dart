@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'downloads.dart';
 import 'elf.dart';
+import 'engines.dart';
 import 'errors.dart';
 import 'ndk.dart';
 import 'sysroot.dart';
@@ -54,16 +55,14 @@ Future<Directory> buildRuntime({
   required String engineRevision,
   required Directory ndk,
 }) async {
-  if (engineRevision != engineDownload.url.pathSegments.reversed.elementAt(1)) {
-    throw BuildError('There is no engine for Flutter engine $engineRevision.');
-  }
   final native = await nativeSources();
   final runtime = Directory(
     p.join(cache.root.path, 'runtime', '$engineRevision-${_key(native)}'),
   );
   if (runtime.existsSync()) return runtime;
+  final engineFile = await engineFor(engineRevision);
   final sysroot = await assembleSysroot(cache);
-  final files = await cache.fetch([engineDownload]);
+  final files = await cache.fetch([engineFile]);
 
   // A folder of its own, so that two builds at once don't collide.
   runtime.parent.createSync(recursive: true);
@@ -85,7 +84,7 @@ Future<Directory> buildRuntime({
   }
 
   final engine = TarDecoder().decodeBytes(
-    XZDecoder().decodeBytes(files[engineDownload.name]!.readAsBytesSync()),
+    XZDecoder().decodeBytes(files[engineFile.name]!.readAsBytesSync()),
   );
   final library =
       engine.findFile('libflutter_engine.so') ??

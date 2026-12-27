@@ -133,6 +133,8 @@ int main(int argc, char **argv) {
   }
   if (result == FAILED) result = program_run(server, "./host_sw", 1, NULL);
   if (result != FAILED) return 0;
+  say("launcher: the app could not start. Please report it, with this log and your device, at "
+      "https://github.com/hanskokx/flutter_webos_ce/issues");
 
   while (!input_poll(-1)) {
     screen_failed();
