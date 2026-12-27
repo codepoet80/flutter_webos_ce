@@ -32,6 +32,7 @@ pipe
 poll
 printf
 read
+readlink
 realloc
 rename
 setenv

@@ -57,6 +57,11 @@ does not have is drawn in Arial's stand-in.
 
 The app writes a log to `/media/internal/<app id>.log`, on the device's USB drive.
 
+## The user's files
+
+`Platform.environment['FLUTTER_WEBOS_MEDIA']` is the folder a computer sees over USB,
+`/media/internal` on a device. Use it rather than the path: in Lunacy the files are elsewhere.
+
 ## Typing
 
 Text fields open the device's keyboard, and the back gesture goes back a page. The keyboard

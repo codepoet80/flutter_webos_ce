@@ -37,6 +37,7 @@ static void child_setup(void) {
   char name[64], size[16];
   snprintf(name, sizeof name, "flutter_webos_ce.%d", getppid());
   setenv("LUNACY_PDK_SOCKET", name, 1);
+  setenv("FLUTTER_WEBOS_MEDIA", media, 1);
   snprintf(size, sizeof size, "%d", width);
   setenv("LUNACY_PDK_SCREEN_W", size, 1), setenv("FLUTTER_WEBOS_SCREEN_W", size, 1);
   snprintf(size, sizeof size, "%d", height);

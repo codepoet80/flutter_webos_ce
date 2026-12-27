@@ -15,6 +15,7 @@
 #include "launcher.h"
 
 int lunacy;
+char media[256] = "/media/internal";
 char app_id[128] = "flutter-app", log_path[256];
 
 static void *pdl;
@@ -24,6 +25,18 @@ void keyboard(int on) {
   int (*set)(int) = pdl ? (int (*)(int))dlsym(pdl, "PDL_SetKeyboardState") : NULL;
   if (set) set(on);
   else say("launcher: there is no keyboard to %s", on ? "show" : "hide");
+}
+
+// Lunacy stands a folder of its own in for /media/internal with a preload that the Flutter
+// programs cannot load, so they are told where it really is.
+static void find_media(void) {
+  int fd = open("/media/internal", O_RDONLY);
+  if (fd < 0) return;
+  char link[40], real[sizeof media];
+  snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+  int n = readlink(link, real, sizeof real - 1);
+  close(fd);
+  if (n > 0) real[n] = 0, memcpy(media, real, n + 1);
 }
 
 static void read_app_id(void) {
@@ -74,6 +87,8 @@ int main(int argc, char **argv) {
   struct utsname u;
   uname(&u);
   say("launcher: %s %s %s, glibc %s%s", u.sysname, u.release, u.machine, gnu_get_libc_version(), lunacy ? ", Lunacy" : "");
+  find_media();
+  say("launcher: the user's files are in %s", media);
   const char *programs[] = {"lib/ld", "flutter_host", "host_sw"};
   for (int i = 0; i < 3; i++)
     if (chmod(programs[i], 0755)) say("launcher: cannot make %s executable", programs[i]);

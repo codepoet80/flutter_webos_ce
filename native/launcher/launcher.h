@@ -13,6 +13,8 @@ void say(const char *format, ...);
 int io_all(int fd, void *bytes, size_t n, int writing);
 
 // screen.c
+extern char media[];  // Where the user's files are.
+
 void keyboard(int on);
 
 // Sound: [socket] asks the app for it, and SDL plays it.
