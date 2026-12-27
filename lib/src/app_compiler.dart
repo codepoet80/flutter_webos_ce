@@ -12,12 +12,16 @@ class CompiledApp {
     required this.aot,
     required this.assets,
     required this.icudtl,
+    required this.fonts,
     required this.nativePlugins,
   });
 
   final File aot;
   final Directory assets;
   final File icudtl;
+
+  /// The Flutter SDK's Roboto.
+  final Directory fonts;
 
   /// Plugins with native code, which does not run on webOS yet.
   final List<String> nativePlugins;
@@ -125,6 +129,7 @@ Future<CompiledApp> compileApp(
     aot: aot,
     assets: Directory(p.join(root, 'build', 'flutter_assets')),
     icudtl: File(p.join(cache, 'artifacts', 'engine', host, 'icudtl.dat')),
+    fonts: Directory(p.join(cache, 'artifacts', 'material_fonts')),
     nativePlugins: nativePluginsOf(project),
   );
 }

@@ -12,10 +12,21 @@ stop() {
 case $1 in
 install)
   novacom put "$2" /media/internal/.developer/flutter-app.ipk >/dev/null || exit 1
-  novacom run /usr/bin/luna-send -n 12 palm://com.palm.appinstaller/installNoVerify \
-    '{"target":"/media/internal/.developer/flutter-app.ipk","subscribe":true}' >/dev/null &
-  sleep 20
-  kill $! 2>/dev/null
+  answers=$(mktemp)
+  python3 -I -u "$NOVACOM" run /usr/bin/luna-send -n 12 palm://com.palm.appinstaller/installNoVerify \
+    '{"target":"/media/internal/.developer/flutter-app.ipk","subscribe":true}' >"$answers" &
+  pid=$!
+  # A large package takes a while: wait for the installer to say how it went.
+  for _ in $(seq 90); do
+    grep -qE 'SUCCESS|FAILED' "$answers" && break
+    sleep 1
+  done
+  kill $pid 2>/dev/null
+  grep -q SUCCESS "$answers"
+  result=$?
+  [ $result = 0 ] || { echo "The install did not finish:"; cat "$answers"; }
+  rm -f "$answers"
+  exit $result
   ;;
 launch)
   stop "$2"

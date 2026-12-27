@@ -62,6 +62,10 @@ void main() {
     ]) {
       expect(data.findFile('$app/$file'), isNotNull, reason: file);
     }
+    expect(
+      data.findFile('$app/flutter_assets/fonts/Roboto-Regular.ttf'),
+      isNotNull,
+    );
     final notices = utf8.decode(
       data.findFile('$app/NOTICES.txt')!.readBytes()!,
     );

@@ -10,6 +10,7 @@ import 'config.dart';
 import 'downloads.dart';
 import 'errors.dart';
 import 'flutter_sdk.dart';
+import 'fonts.dart';
 import 'ipk.dart';
 import 'ndk.dart';
 import 'runtime_builder.dart';
@@ -23,6 +24,7 @@ its own license:
   build. The licenses of what it and the app include are in flutter_assets/NOTICES.Z.
 - Graphics forwarding code from Lunacy by webOS Archive, Apache 2.0:
   https://github.com/webOSArchive/Lunacy
+- Roboto, unless the app bundles its own: Apache 2.0, the license text below.
 ''';
 
 /// Builds [project] into an `.ipk` in [output].
@@ -76,6 +78,7 @@ Future<File> build(
   for (final (path, file) in under(app.assets)) {
     add('flutter_assets/$path', file);
   }
+  addFallbackFont(files, app.fonts);
   add('app.so', app.aot);
   add('icudtl.dat', app.icudtl);
   files['icon.png'] = PackageFile(
