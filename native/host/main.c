@@ -108,7 +108,7 @@ static int animate(int wait) {
 
 // Draws the way the device is held, as far as the app allows.
 static void settle(void) {
-  int next = turn_to_use(platform_orientations(), held, turn, width > height);
+  int next = turn_to_use(platform_orientations(), held, turn, width > height, keyboard_up);
   if (next == turn) return;
   // How the app first comes up is not a turn to watch.
   if (FlutterEngineGetCurrentTime() - started > 2000000000u) {
@@ -125,7 +125,7 @@ static void platform_message(const FlutterPlatformMessage *m, void *data) {
   const char *reply = NULL;
   if (!strcmp(m->channel, "flutter/textinput")) {
     int keyboard = textinput_receive((const char *)m->message, m->message_size);
-    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0), keyboard_up = keyboard, send_metrics();
+    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0), keyboard_up = keyboard, send_metrics(), settle();
     reply = "[null]";
   } else if (!strcmp(m->channel, "flutter/platform")) {
     reply = platform_receive((const char *)m->message, m->message_size);

@@ -11,8 +11,10 @@ double pixel_ratio(int width, int height, int dpi);
 int turn_for_orientation(int index, int wide);
 
 // The turn to draw with: [held], if [allowed] (bits by orientation, 0 is any),
-// else the [current] one if that is, else the first that is.
-int turn_to_use(unsigned allowed, int held, int current, int wide);
+// else the [current] one if that is, else the first that is. While the
+// [keyboard] shows, the screen's own way up counts as held: the keyboard is
+// webOS's, and stays that way.
+int turn_to_use(unsigned allowed, int held, int current, int wide, int keyboard);
 
 // Where on the turned picture a point of a [width] by [height] screen is.
 void turn_point(int turn, int width, int height, double x, double y, double *to_x, double *to_y);

@@ -33,12 +33,23 @@ void main() {
 
   test('the app follows how it is held, as far as it allows', () async {
     final out = await run('''
-  printf("%d ", turn_to_use(0, 3, 0, 0));       // Anything allowed.
-  printf("%d ", turn_to_use(1, 3, 0, 0));       // Portrait only.
-  printf("%d ", turn_to_use(1, 0, 0, 1));       // Portrait only, on a wide screen.
-  printf("%d ", turn_to_use(2 | 8, 0, 1, 0));   // Either landscape, held upright: stays.
-  printf("%d", turn_to_use(2 | 8, 1, 3, 0));    // and follows a flip.''');
+  printf("%d ", turn_to_use(0, 3, 0, 0, 0));       // Anything allowed.
+  printf("%d ", turn_to_use(1, 3, 0, 0, 0));       // Portrait only.
+  printf("%d ", turn_to_use(1, 0, 0, 1, 0));       // Portrait only, on a wide screen.
+  printf("%d ", turn_to_use(2 | 8, 0, 1, 0, 0));   // Either landscape, held upright: stays.
+  printf("%d", turn_to_use(2 | 8, 1, 3, 0, 0));    // and follows a flip.''');
     expect(out, '3 0 1 1 1');
+  });
+
+  // webOS's keyboard does not turn with the app.
+  test('the app stands as the keyboard does while it shows', () async {
+    final out = await run(
+      '''
+  printf("%d ", turn_to_use(0, 3, 3, 0, 1));      // Held sideways: upright.
+  printf("%d ", turn_to_use(0, 1, 0, 1, 1));      // On a wide screen too.
+  printf("%d", turn_to_use(2 | 8, 1, 3, 0, 1));   // Landscape only: as it is.''',
+    );
+    expect(out, '0 0 3');
   });
 
   test('a touch lands where the turned picture shows it', () async {

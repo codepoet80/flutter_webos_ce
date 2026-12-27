@@ -17,7 +17,8 @@ static int permits(unsigned allowed, int turn, int wide) {
   return 0;
 }
 
-int turn_to_use(unsigned allowed, int held, int current, int wide) {
+int turn_to_use(unsigned allowed, int held, int current, int wide, int keyboard) {
+  if (keyboard) held = 0;
   if (permits(allowed, held, wide)) return held;
   if (permits(allowed, current, wide)) return current;
   static const int order[] = {0, 1, 3, 2};  // Upright, either side, upside down.
