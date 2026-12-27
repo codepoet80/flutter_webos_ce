@@ -2,7 +2,9 @@
 #pragma once
 #include <stdint.h>
 
-#define RING_BYTES 16384  // 4096 frames of 16-bit stereo; a power of two.
+// 8192 frames of 16-bit stereo, 186 ms; a power of two. Lunacy takes up to eight blocks of
+// 1024 frames back to back, to fill the sound it queues, and then none for a tenth of a second.
+#define RING_BYTES 32768
 
 typedef struct {
   uint8_t data[RING_BYTES];

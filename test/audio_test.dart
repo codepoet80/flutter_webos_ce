@@ -56,6 +56,61 @@ int main(void) {
 ''', []);
   });
 
+  // Lunacy asks for up to eight blocks back to back, then none for a while.
+  test('the launcher holds enough for a burst before it starts', () async {
+    await run(
+      r'''
+#include <assert.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#include "launcher.h"
+#include "sdl.h"
+
+static void (*play)(void *, uint8_t *, int);
+static int paused = 1;
+int SDL_OpenAudio(SDL_AudioSpec *want, SDL_AudioSpec *have) { play = want->callback; return 0; }
+void SDL_PauseAudio(int on) { paused = on; }
+void SDL_CloseAudio(void) {}
+char *SDL_GetError(void) { return ""; }
+void say(const char *format, ...) {}
+int io_all(int fd, void *data, size_t length, int writing) {
+  for (size_t done = 0; done < length;) {
+    ssize_t n = read(fd, (char *)data + done, length - done);
+    if (n <= 0) return -1;
+    done += n;
+  }
+  return 0;
+}
+
+int main(void) {
+  int ends[2];
+  assert(!socketpair(AF_UNIX, SOCK_STREAM, 0, ends));
+  audio_start(ends[1]);
+  static uint8_t period[4096], got[4096];
+  memset(period, 1, sizeof period);
+  assert(paused);
+  while (paused) {
+    char asked;
+    audio_ask();
+    assert(recv(ends[0], &asked, 1, MSG_DONTWAIT) == 1);
+    assert(write(ends[0], period, sizeof period) == sizeof period);
+    audio_receive();
+  }
+  for (int i = 0; i < 8; i++) {
+    play(NULL, got, sizeof got);
+    assert(!memcmp(got, period, sizeof got));
+  }
+  puts("ok");
+  return 0;
+}
+''',
+      ['native/launcher/audio.c'],
+    );
+  });
+
   test('the JACK stand-in sends what the app plays when asked', () async {
     await run(
       r'''
