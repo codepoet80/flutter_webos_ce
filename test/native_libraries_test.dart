@@ -44,6 +44,77 @@ void main() {
   });
 
   test(
+    'a package of C++17 builds, with its standard library inside',
+    () async {
+      void write(String path, String text) => File('${root.path}/$path')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(text);
+      write('pubspec.yaml', '''
+name: answer
+environment:
+  sdk: ^3.10.0
+dependencies:
+  code_assets: any
+  hooks: any
+  native_toolchain_c: any
+''');
+      write('hook/build.dart', '''
+import 'package:hooks/hooks.dart';
+import 'package:native_toolchain_c/native_toolchain_c.dart';
+
+void main(List<String> args) => build(args, (input, output) async {
+  await CBuilder.library(
+    name: 'answer',
+    assetName: 'answer.dart',
+    language: Language.cpp,
+    std: 'c++17',
+    sources: ['src/answer.cpp'],
+    flags: ['-Wl,--no-undefined'],
+  ).run(input: input, output: output);
+});
+''');
+      write('src/answer.cpp', '''
+#include <optional>
+#include <shared_mutex>
+#include <string>
+#include <thread>
+#include <vector>
+extern "C" int answer(int x) {
+  static std::shared_mutex lock;
+  std::shared_lock<std::shared_mutex> held(lock);
+  std::vector<std::string> words{"a", std::to_string(x)};
+  std::optional<int> got;
+  std::thread([&] { got = static_cast<int>(words[1].size()); }).join();
+  return got.value_or(0);
+}
+''');
+      final dart = await FlutterSdk.locate();
+      final got = await Process.run(dart.dart.path, [
+        'pub',
+        'get',
+        '--offline',
+      ], workingDirectory: root.path);
+      expect(got.exitCode, 0, reason: '${got.stderr}');
+      final cache = Cache(
+        defaultCacheRoot(Platform.environment),
+        confirm: (_) => false,
+      );
+      final libraries = await buildNativeLibraries(
+        root,
+        dart: dart.dart,
+        sysroot: await assembleSysroot(cache),
+        ndk: findNdk(Platform.environment)!,
+        work: Directory('${root.path}/build/webos/intermediates'),
+      );
+      final library = latin1.decode(libraries.values.single.readAsBytesSync());
+      // The device has no C++ library to go with it.
+      expect(library, isNot(contains('libstdc++.so')));
+    },
+    tags: 'slow',
+    timeout: const Timeout(Duration(minutes: 8)),
+  );
+
+  test(
     "a package's build script produces a hard-float ARM library",
     () async {
       void write(String path, String text) => File('${root.path}/$path')

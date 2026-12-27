@@ -8,6 +8,18 @@ import 'package:path/path.dart' as p;
 import 'downloads.dart';
 import 'errors.dart';
 
+const _gcc = 'usr/lib/gcc/arm-linux-gnueabihf/8';
+
+/// Where the C++ headers and static library are, in a [sysroot].
+List<String> cppFlags(Directory sysroot) => [
+  '-nostdinc++',
+  for (final headers in [
+    'usr/include/c++/8',
+    'usr/include/arm-linux-gnueabihf/c++/8',
+  ]) ...['-cxx-isystem', p.join(sysroot.path, headers)],
+  '-L${p.join(sysroot.path, _gcc)}',
+];
+
 /// The folder the ARM programs are compiled against.
 Future<Directory> assembleSysroot(Cache cache) async {
   final root = Directory(p.join(cache.root.path, 'sysroot'));
@@ -22,6 +34,10 @@ Future<Directory> assembleSysroot(Cache cache) async {
   for (final d in sysrootDownloads) {
     unpackDeb(files[d.name]!.readAsBytesSync(), root);
   }
+  // Without the link to a shared C++ library, which no device has, the linker
+  // takes the static one.
+  final shared = Link(p.join(root.path, _gcc, 'libstdc++.so'));
+  if (shared.existsSync()) shared.deleteSync();
   complete.writeAsStringSync(stamp);
   return root;
 }

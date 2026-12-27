@@ -38,7 +38,9 @@ Download _debian(String name, String sha1, String sha256) => Download(
   sha256: sha256,
 );
 
-/// Debian jessie's C library and the headers and compiler files that go with it.
+/// Debian jessie's C library and the headers and compiler files that go with it,
+/// and buster's C++ library, the oldest with C++17, which is linked into what
+/// needs it.
 final sysrootDownloads = [
   _debian(
     'libc6.deb',
@@ -59,6 +61,14 @@ final sysrootDownloads = [
     'libgcc-dev.deb',
     'd0fdc9d1b717ec775087b55516ab8e2ca2c1cf22',
     'f4af3b766ae50185d8c94933bfb369266aeb4b9288916d2c9789bf0283f3df5a',
+  ),
+  Download(
+    name: 'libstdcxx.deb',
+    url: Uri.parse(
+      'http://archive.debian.org/debian/pool/main/g/gcc-8/'
+      'libstdc++-8-dev_8.3.0-6_armhf.deb',
+    ),
+    sha256: '24bd1c1164ec7dbbd69481df54b0051c68885c6864ca032b14ee71d767086cbc',
   ),
 ];
 

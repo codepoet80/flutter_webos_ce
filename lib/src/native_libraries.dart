@@ -14,6 +14,7 @@ import 'downloads.dart';
 import 'errors.dart';
 import 'ipk.dart';
 import 'ndk.dart';
+import 'sysroot.dart';
 
 const _manifest = 'flutter_assets/NativeAssetsManifest.json';
 
@@ -183,6 +184,7 @@ CCompilerConfig _compiler(Directory sysroot, Directory ndk, Directory work) {
         '-fuse-ld=${llvmTool(ndk, 'ld.lld')}',
         '-static-libgcc',
         '-Qunused-arguments',
+        ...cppFlags(sysroot),
       ],
       [
         // Newer C libraries hold these themselves, so build scripts don't ask.
