@@ -27,6 +27,7 @@ int io_all(int fd, void *data, size_t length, int writing) {
   printf("%u %u %u\n", m[0], m[1], m[2]);
   return 0;
 }
+void say(const char *format, ...) {}
 int main(void) { return input_poll(3); }
 ''');
       final compiled = await Process.run('cc', [
