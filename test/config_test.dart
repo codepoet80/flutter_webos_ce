@@ -61,6 +61,18 @@ void main() {
     expect(ProjectConfig.load(root).buildNumber, '');
   });
 
+  test('accounts are asked for', () {
+    final root = Directory.systemTemp.createTempSync('config');
+    addTearDown(() => root.deleteSync(recursive: true));
+    File('${root.path}/pubspec.yaml').writeAsStringSync('name: app\n');
+    expect(ProjectConfig.load(root).accounts, isFalse);
+    final yaml = File('${root.path}/flutter_webos_ce.yaml')
+      ..writeAsStringSync('accounts: true\n');
+    expect(ProjectConfig.load(root).accounts, isTrue);
+    yaml.writeAsStringSync('accounts: yes please\n');
+    expect(() => ProjectConfig.load(root), throwsA(isA<BuildError>()));
+  });
+
   test('bad id is named', () {
     write('pubspec.yaml', 'name: a\n');
     write('flutter_webos_ce.yaml', 'id: Not_An_Id\n');

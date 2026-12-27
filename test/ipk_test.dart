@@ -130,6 +130,92 @@ void main() {
     );
   });
 
+  test('accounts add a type that only the app may write', () {
+    ProjectConfig config({required bool accounts}) => ProjectConfig(
+      id: 'com.example.app',
+      title: 'My App',
+      version: '1.0.0',
+      vendor: 'Me',
+      packageName: 'app',
+      accounts: accounts,
+    );
+    final icon = {
+      'icon.png': PackageFile(Uint8List.fromList([1, 2, 3])),
+    };
+    const folder = './usr/palm/accounts/com.example.app';
+    Archive data({required bool accounts}) => untar(
+      arMembers(
+        buildIpk(
+          config: config(accounts: accounts),
+          appFiles: icon,
+        ),
+      )['data.tar.gz']!,
+    );
+
+    final with_ = data(accounts: true);
+    final type =
+        jsonDecode(
+              utf8.decode(
+                with_.findFile('$folder/com.example.app.json')!.readBytes()!,
+              ),
+            )
+            as Map;
+    expect(type['templateId'], 'com.example.app.account');
+    expect(type['loc_name'], 'My App');
+    expect(type['capabilityProviders'], isEmpty);
+    // A page of the app's own stands where the sign-in form would.
+    expect(type['validator'], {
+      'customUI': {'appId': 'com.example.app.notify', 'name': 'account.html'},
+    });
+    const helper = './usr/palm/applications/com.example.app.notify';
+    final page = utf8.decode(
+      with_.findFile('$helper/account.html')!.readBytes()!,
+    );
+    expect(page, contains('from inside My App'));
+    expect(page, contains('CrossAppResult'));
+    expect(
+      (jsonDecode(
+            utf8.decode(with_.findFile('$helper/appinfo.json')!.readBytes()!),
+          )
+          as Map)['title'],
+      'My App helper',
+    );
+    expect(type['writePermissions'], ['com.example.app']);
+    expect(type['readPermissions'], ['com.example.app']);
+    expect(type['icon'], {'loc_32x32': 'icon.png', 'loc_48x48': 'icon.png'});
+    expect(with_.findFile('$folder/icon.png')!.readBytes(), [1, 2, 3]);
+
+    expect(
+      data(accounts: false).findFile('$folder/com.example.app.json'),
+      isNull,
+    );
+  });
+
+  test("the account type's own icons are used where given", () {
+    final data = untar(
+      arMembers(
+        buildIpk(
+          config: ProjectConfig(
+            id: 'com.example.app',
+            title: 'My App',
+            version: '1.0.0',
+            vendor: 'Me',
+            packageName: 'app',
+            accounts: true,
+          ),
+          appFiles: {
+            'icon.png': PackageFile(Uint8List.fromList([1])),
+            'account-32.png': PackageFile(Uint8List.fromList([2])),
+            'account-48.png': PackageFile(Uint8List.fromList([3])),
+          },
+        ),
+      )['data.tar.gz']!,
+    );
+    const folder = './usr/palm/accounts/com.example.app';
+    expect(data.findFile('$folder/account-32.png')!.readBytes(), [2]);
+    expect(data.findFile('$folder/account-48.png')!.readBytes(), [3]);
+  });
+
   test('notifications add a hidden app that posts banners', () {
     final ipk = buildIpk(
       config: ProjectConfig(
@@ -156,7 +242,7 @@ void main() {
       ['com.example.app.notify', 'web', true, false],
     );
     // Device Info lists it beside the app.
-    expect(info['title'], 'My App notifications');
+    expect(info['title'], 'My App helper');
     final page = utf8.decode(data.findFile('$helper/index.html')!.readBytes()!);
     expect(page, contains('addBannerMessage'));
     expect(page, contains('"com.example.app"'), reason: 'a tap opens the app');

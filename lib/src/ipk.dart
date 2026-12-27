@@ -56,13 +56,16 @@ Uint8List buildIpk({
       }),
     ),
   };
-  if (config.notifications) {
-    final helper = '${config.id}.notify';
+  final icon = appFiles['icon.png'];
+  // webOS apps of the other kind that this one needs: a JavaScript page posts
+  // banners, and stands in Accounts where a sign-in form would.
+  final helper = '${config.id}.notify';
+  if (config.notifications || config.accounts) {
     final folder = 'usr/palm/applications/$helper';
     data['$folder/appinfo.json'] = text(
       jsonEncode({
         'id': helper,
-        'title': '${config.title} notifications',
+        'title': '${config.title} helper',
         'version': config.version,
         'vendor': config.vendor,
         'type': 'web',
@@ -73,7 +76,37 @@ Uint8List buildIpk({
       }),
     );
     data['$folder/index.html'] = text(notifierPage(config.id));
-    if (appFiles['icon.png'] case final icon?) data['$folder/icon.png'] = icon;
+    if (config.accounts) {
+      data['$folder/account.html'] = text(accountPage(config.title));
+    }
+    if (icon != null) data['$folder/icon.png'] = icon;
+  }
+  if (config.accounts) {
+    final folder = 'usr/palm/accounts/${config.id}';
+    // Accounts draws these at their own size: 32 and 48 pixels.
+    final sizes = <String, String>{};
+    for (final size in const [32, 48]) {
+      final own = 'account-$size.png';
+      final name = appFiles.containsKey(own) ? own : 'icon.png';
+      if (appFiles[name] case final picture?) {
+        data['$folder/$name'] = picture;
+        sizes['loc_${size}x$size'] = name;
+      }
+    }
+    data['$folder/${config.id}.json'] = text(
+      jsonEncode({
+        'templateId': '${config.id}.account',
+        'loc_name': config.title,
+        if (sizes.isNotEmpty) 'icon': sizes,
+        'validator': {
+          'customUI': {'appId': helper, 'name': 'account.html'},
+        },
+        // Nothing is synced.
+        'capabilityProviders': <Object>[],
+        'readPermissions': [config.id],
+        'writePermissions': [config.id],
+      }),
+    );
   }
   final installed = data.values.fold(0, (sum, f) => sum + f.bytes.length);
   final control = text(

@@ -163,6 +163,8 @@ Future<File> _package(
     config.icon?.readAsBytesSync() ?? placeholderIcon(),
   );
   if (config.splashIcon case final splash?) add('splashicon.png', splash);
+  if (config.accountIconSmall case final icon?) add('account-32.png', icon);
+  if (config.accountIcon case final icon?) add('account-48.png', icon);
   files['NOTICES.txt'] = PackageFile(
     utf8.encode(await _noticesWithLicenses(cacheRoot)),
   );

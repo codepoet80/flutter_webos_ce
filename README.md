@@ -79,6 +79,9 @@ required_memory: 192             # megabytes
 skip_native: [some_package]      # packages whose native code is not built
 renderer: software               # if the GPU freezes the app; default: gpu
 notifications: true              # the app can post webOS banners
+accounts: true                   # an account type, to list sign-ins in Accounts
+account_icon_small: webos/account-32.png   # 32 pixels square
+account_icon: webos/account-48.png         # 48 pixels square
 ```
 
 ## Writing your app for webOS

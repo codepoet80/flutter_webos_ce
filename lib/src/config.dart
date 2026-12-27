@@ -20,6 +20,9 @@ class ProjectConfig {
     this.skipNative = const {},
     this.softwareRenderer = false,
     this.notifications = false,
+    this.accounts = false,
+    this.accountIconSmall,
+    this.accountIcon,
   });
 
   final String id, title, version, vendor, packageName;
@@ -37,6 +40,14 @@ class ProjectConfig {
 
   /// Whether the package carries the app that posts its banners.
   final bool notifications;
+
+  /// Whether the package carries an account type, so that the app's sign-ins
+  /// can be listed in webOS's Accounts app.
+  final bool accounts;
+
+  /// The account type's pictures, 32 and 48 pixels square. Without them the
+  /// app's icon is used, which Accounts does not scale.
+  final File? accountIconSmall, accountIcon;
 
   /// Packages whose build scripts are not run.
   final Set<String> skipNative;
@@ -105,6 +116,10 @@ class ProjectConfig {
     if (notifications is! bool) {
       throw BuildError('notifications must be true or false.');
     }
+    final accounts = settings['accounts'] ?? false;
+    if (accounts is! bool) {
+      throw BuildError('accounts must be true or false.');
+    }
     return ProjectConfig(
       id: id,
       title: line('title', name),
@@ -118,6 +133,9 @@ class ProjectConfig {
       skipNative: {for (final name in skip) '$name'},
       softwareRenderer: renderer == 'software',
       notifications: notifications,
+      accounts: accounts,
+      accountIconSmall: image('account_icon_small'),
+      accountIcon: image('account_icon'),
     );
   }
 
