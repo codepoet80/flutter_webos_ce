@@ -80,6 +80,11 @@ launch it over the bus (`palm://com.palm.applicationManager/launch`) with
 takes it away, and a tap on it opens your app. `FLUTTER_WEBOS_APP_ID` in the
 environment is your app's ID.
 
+## In front or not
+
+When the app's card leaves the front, the program's lifecycle goes to `paused`, and
+back to `resumed` when it returns, so `AppLifecycleListener` works as on a phone.
+
 ## Typing
 
 Text fields open the device's keyboard, and the back gesture goes back a page. The keyboard

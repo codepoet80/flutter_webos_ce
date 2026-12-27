@@ -4,6 +4,7 @@
 typedef struct { uint32_t flags; void *format; int w, h; } SDL_Surface;
 typedef union {
   uint8_t type;
+  struct { uint8_t type, gain, state; } active;
   struct { uint8_t type, which, button, state; uint16_t x, y; } button;
   struct { uint8_t type, which, state; uint16_t x, y; } motion;
   struct {

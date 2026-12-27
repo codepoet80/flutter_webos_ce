@@ -102,6 +102,12 @@ static void platform_message(const FlutterPlatformMessage *m, void *data) {
                                              reply ? strlen(reply) : 0);
 }
 
+// Whether the app's card is the one in front, as Flutter's lifecycle has it.
+static void in_front(int front) {
+  const char *state = front ? "AppLifecycleState.resumed" : "AppLifecycleState.paused";
+  to_framework("flutter/lifecycle", state, strlen(state));
+}
+
 static void key(const int32_t *p) {
   if (p[0] == 27 /* Escape, which webOS's back gesture sends */) {
     static const char back[] = "{\"method\":\"popRoute\",\"args\":null}";
@@ -174,6 +180,7 @@ int main(void) {
     if (h[0] == 20 /* LPDK_TOUCH */) touch(h[1], (const int32_t *)payload);
     if (h[0] == 21 /* LPDK_KEY */ && h[1]) key((const int32_t *)payload);
     if (h[0] == 22 /* LPDK_QUIT */) break;
+    if (h[0] == 23) in_front(h[1]);
     if (h[0] == 101 /* bus reply */) to_framework("flutter_webos/bus", (const char *)payload, h[2]);
   }
   FlutterEngineShutdown(engine);
