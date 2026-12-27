@@ -134,6 +134,8 @@ dependencies:
     path: ../sqlite3
   broken:
     path: ../broken
+  also_broken:
+    path: ../also_broken
 $settings''');
         for (final (name, script) in [
           (
@@ -155,6 +157,7 @@ $settings''');
 ''',
           ),
           ('broken', "  throw StateError('cannot build this');\n"),
+          ('also_broken', "  throw StateError('nor this');\n"),
         ]) {
           write('$name/pubspec.yaml', '''
 name: $name
@@ -203,7 +206,7 @@ $script});
           sysroot: await assembleSysroot(cache),
           ndk: findNdk(Platform.environment)!,
           work: Directory('${project.path}/build/webos/intermediates'),
-          skip: {'broken'},
+          skip: {'broken', 'also_broken'},
           sqliteSource: () async => File('${root.path}/given/sqlite3.c'),
         );
         return latin1.decode(libraries.values.single.readAsBytesSync());

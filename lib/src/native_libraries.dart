@@ -128,13 +128,16 @@ Directory _without(Set<String> skip, File config, Directory work) {
   final view = Directory(p.join(p.absolute(work.path), 'packages'));
   final tool = Directory(p.join(view.path, '.dart_tool'))
     ..createSync(recursive: true);
-  final empty = Directory(p.join(view.path, 'skipped'))..createSync();
   final json = jsonDecode(config.readAsStringSync()) as Map<String, Object?>;
   for (final package in json['packages']! as List) {
     final entry = package as Map<String, Object?>;
     // A relative root is relative to the file being copied.
-    final root = skip.contains(entry['name'])
-        ? empty.uri
+    final name = entry['name']! as String;
+    // Each needs its own: two packages can't share a folder.
+    final root = skip.contains(name)
+        ? (Directory(
+            p.join(view.path, 'skipped', name),
+          )..createSync(recursive: true)).uri
         : config.uri.resolve('${entry['rootUri']}');
     entry['rootUri'] = '$root';
   }
