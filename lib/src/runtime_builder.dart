@@ -16,7 +16,7 @@ import 'ndk.dart';
 import 'sysroot.dart';
 
 /// Bump when the commands below change, so that cached runtimes are rebuilt.
-const _recipe = 21;
+const _recipe = 22;
 
 const _glibc = {
   'ld-2.19.so': ['ld', 'ld-linux-armhf.so.3'],
@@ -25,6 +25,9 @@ const _glibc = {
   'libdl-2.19.so': ['libdl.so.2'],
   'libpthread-2.19.so': ['libpthread.so.0'],
   'librt-2.19.so': ['librt.so.1'],
+  // Looked up by name when the app resolves a host, so nothing links to them.
+  'libnss_dns-2.19.so': ['libnss_dns.so.2'],
+  'libresolv-2.19.so': ['libresolv.so.2'],
 };
 
 /// The C sources and vendored files that come with this package.
@@ -162,6 +165,7 @@ Future<Directory> buildRuntime({
     source('host/json.c'),
     source('host/layout.c'),
     source('host/platform.c'),
+    source('host/dns.c'),
     source('host/gpu.c'),
     object('gles.o'),
     ...link,
@@ -176,6 +180,7 @@ Future<Directory> buildRuntime({
     source('host/json.c'),
     source('host/layout.c'),
     source('host/platform.c'),
+    source('host/dns.c'),
     source('host/software.c'),
     ...link,
     '-o',

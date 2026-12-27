@@ -47,6 +47,9 @@ void main() {
         'lib/libdl.so.2',
         'lib/libpthread.so.0',
         'lib/librt.so.1',
+        // Without these no host name resolves.
+        'lib/libnss_dns.so.2',
+        'lib/libresolv.so.2',
         'lib/libjack.so.0',
         'lib/libflutter_engine.so',
       ]) {
