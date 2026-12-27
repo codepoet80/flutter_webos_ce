@@ -24,6 +24,9 @@ static bool present(void *data, const void *from, size_t row_bytes, size_t rows)
   return true;
 }
 
+// The launcher turns the picture, so the engine composes as it always does.
+void renderer_compositor(FlutterCompositor *compositor) {}
+
 int renderer_start(FlutterRendererConfig *renderer) {
   const char *path = getenv("LUNACY_PDK_FB");
   int fd = path ? open(path, O_RDWR | O_CREAT, 0600) : -1;

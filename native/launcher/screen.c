@@ -1,6 +1,7 @@
 #include <GLES2/gl2.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include "../host/turned_quad.h"
 #include "font.h"
 #include "launcher.h"
 #include "sdl.h"
@@ -34,9 +35,9 @@ static void text(int x, int y, int scale, const char *s, float r, float g, float
 }
 // The software-drawn program's picture, as one textured rectangle.
 static GLuint quad_program, quad_texture;
-void screen_show_picture(const uint8_t *pixels, int turn) {
+void screen_show_picture(const uint8_t *pixels, int turn, double degrees) {
   if (!quad_program) {
-    const char *vs = "attribute vec2 p; attribute vec2 q; varying vec2 t; void main() { t = q; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
+    const char *vs = TURNED_VERTEX_SHADER;
     const char *fs = "precision mediump float; varying vec2 t; uniform sampler2D s; void main() { gl_FragColor = vec4(texture2D(s, t).rgb, 1.0); }";
     GLuint v = glCreateShader(GL_VERTEX_SHADER), f = glCreateShader(GL_FRAGMENT_SHADER);
     glShaderSource(v, 1, &vs, NULL), glShaderSource(f, 1, &fs, NULL), glCompileShader(v), glCompileShader(f);
@@ -44,14 +45,9 @@ void screen_show_picture(const uint8_t *pixels, int turn) {
     glBindAttribLocation(quad_program, 0, "p"), glBindAttribLocation(quad_program, 1, "q"), glLinkProgram(quad_program);
     glGenTextures(1, &quad_texture);
   }
-  // Where each corner of the screen falls on the picture, for each turn of it.
-  static const float corners[] = {0, 0, 1, 0, 0, 1, 1, 1};
-  static const float from[4][8] = {
-      {0, 1, 1, 1, 0, 0, 1, 0},
-      {1, 1, 1, 0, 0, 1, 0, 0},
-      {1, 0, 0, 0, 1, 1, 0, 1},
-      {0, 0, 0, 1, 1, 0, 1, 1},
-  };
+  // The picture's first row is its top.
+  float from[8];
+  for (int i = 0; i < 8; i++) from[i] = i & 1 ? 1 - picture_corners[turn & 3][i] : picture_corners[turn & 3][i];
   glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, 0, width, height), glDisable(GL_SCISSOR_TEST), glDisable(GL_BLEND);
   glDisable(GL_DEPTH_TEST), glDisable(GL_CULL_FACE), glDisable(GL_STENCIL_TEST), glColorMask(1, 1, 1, 1);
   glActiveTexture(GL_TEXTURE0), glBindTexture(GL_TEXTURE_2D, quad_texture);
@@ -59,8 +55,11 @@ void screen_show_picture(const uint8_t *pixels, int turn) {
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, turn & 1 ? height : width, turn & 1 ? width : height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
   glBindBuffer(GL_ARRAY_BUFFER, 0), glUseProgram(quad_program);
-  glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, corners), glEnableVertexAttribArray(0);
-  glVertexAttribPointer(1, 2, GL_FLOAT, 0, 0, from[turn & 3]), glEnableVertexAttribArray(1);
+  glUniform2f(glGetUniformLocation(quad_program, "size"), width, height);
+  glUniform1f(glGetUniformLocation(quad_program, "angle"), degrees * 3.14159265f / 180);
+  glClearColor(0, 0, 0, 1), glClear(GL_COLOR_BUFFER_BIT);
+  glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, screen_corners), glEnableVertexAttribArray(0);
+  glVertexAttribPointer(1, 2, GL_FLOAT, 0, 0, from), glEnableVertexAttribArray(1);
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   SDL_GL_SwapBuffers();
 }

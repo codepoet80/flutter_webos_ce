@@ -16,7 +16,3 @@ int turn_to_use(unsigned allowed, int held, int current, int wide);
 
 // Where on the turned picture a point of a [width] by [height] screen is.
 void turn_point(int turn, int width, int height, double x, double y, double *to_x, double *to_y);
-
-// The way back: scaleX, skewX, transX, skewY, scaleY, transY from the picture to
-// the screen.
-void turn_matrix(int turn, int width, int height, double m[6]);

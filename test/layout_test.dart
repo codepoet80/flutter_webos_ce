@@ -4,7 +4,7 @@ import 'c_program.dart';
 
 void main() {
   Future<String> run(String body) => runC(
-    '#include <stdio.h>\n#include "layout.h"\nint main(void) {\n$body\nreturn 0; }\n',
+    '#include <stdio.h>\n#include "layout.h"\n#include "turned_quad.h"\n#include "spin.h"\nint main(void) {\n$body\nreturn 0; }\n',
     ['native/host/layout.c'],
     'native/host',
   );
@@ -44,12 +44,38 @@ void main() {
   test('a touch lands where the turned picture shows it', () async {
     final out = await run('''
   for (int turn = 0; turn < 4; turn++) {
-    double m[6], x, y;
+    double x, y;
     turn_point(turn, 100, 200, 10, 30, &x, &y);
-    turn_matrix(turn, 100, 200, m);
-    // The matrix takes the view's point back to the screen's.
-    printf("%g,%g>%g,%g ", x, y, m[0]*x + m[1]*y + m[2], m[3]*x + m[4]*y + m[5]);
+    printf("%g,%g ", x, y);
   }''');
-    expect(out, '10,30>10,30 170,10>10,30 90,170>10,30 30,90>10,30 ');
+    expect(out, '10,30 170,10 90,170 30,90 ');
+  });
+
+  test('a turn starts where the picture was and ends where it goes', () async {
+    final out = await run(
+      '''
+  int turns[][2] = {{0,1},{1,0},{0,3},{3,0},{0,2}};
+  for (int i = 0; i < 5; i++)
+    printf("%g/%g/%g ", spin_degrees(turns[i][0], turns[i][1], 0),
+           spin_degrees(turns[i][0], turns[i][1], 0.5), spin_degrees(turns[i][0], turns[i][1], 1));''',
+    );
+    // The short way round; either way for upside down.
+    expect(out, '-90/-45/0 90/45/0 90/45/0 -90/-45/0 -180/-90/0 ');
+  });
+
+  test('the picture is drawn where touches are read from', () async {
+    final out = await run('''
+  int width = 100, height = 200;
+  for (int turn = 0; turn < 4; turn++)
+    for (int i = 0; i < 4; i++) {
+      // A corner of the screen, and the point of the picture a touch there means.
+      double x, y;
+      int across = turn & 1 ? height : width, down = turn & 1 ? width : height;
+      turn_point(turn, width, height, screen_corners[2 * i] * width, (1 - screen_corners[2 * i + 1]) * height, &x, &y);
+      if (x / across != picture_corners[turn][2 * i] || 1 - y / down != picture_corners[turn][2 * i + 1])
+        printf("turn %d corner %d; ", turn, i);
+    }
+  printf("done");''');
+    expect(out, 'done');
   });
 }

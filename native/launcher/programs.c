@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "../host/spin.h"
 #include "bus.h"
 #include "launcher.h"
 #include "tilt.h"
@@ -106,7 +107,8 @@ int program_run(int server, const char *program, int software, const char *state
   int before = replay_frames(), frames = 0;
   double since = now(), first_frame = 0;
   // How the device is held, as last told to the program, and the turn it draws with.
-  int held = -1, turn = 0;
+  int held = -1, turn = 0, turned_from = 0, turning = 0;
+  double turn_began = 0;  // When the first picture of the new shape came.
   for (;;) {
     audio_ask();
     struct pollfd fds[5 + BUS_FDS] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}, {audio_socket(), POLLIN}};
@@ -133,8 +135,20 @@ int program_run(int server, const char *program, int software, const char *state
       if (receive(video, h)) close(video), video = -1;
       else if (h[0] == 100 /* keyboard */) keyboard(h[1]);
       else if (h[0] == 101 /* bus */) program_socket = video, bus_request((const char *)payload, h[2], to_program);
-      else if (h[0] == 102 /* turn */) turn = h[1] & 3;
-      else if (h[0] == 2 /* LPDK_FRAME */ && picture) screen_show_picture(picture, turn), frames++;
+      else if (h[0] == 102 /* turn */) {
+        turned_from = turn, turn = h[1] & 3;
+        turning = first_frame != 0, turn_began = 0;
+      } else if (h[0] == 2 /* LPDK_FRAME */ && picture) {
+        if (turning && !turn_began) turn_began = now();
+        double t = turning ? (now() - turn_began) / SPIN_SECONDS : 1;
+        screen_show_picture(picture, turn, spin_degrees(turned_from, turn, t)), frames++;
+      }
+    }
+    // The software program's picture is turned here, so its turn is animated here.
+    if (picture && turning && turn_began) {
+      double t = (now() - turn_began) / SPIN_SECONDS;
+      screen_show_picture(picture, turn, spin_degrees(turned_from, turn, t));
+      if (t >= 1) turning = 0;
     }
     if (fds[2].revents) {
       if (receive(gl, h)) close(gl), gl = -1;

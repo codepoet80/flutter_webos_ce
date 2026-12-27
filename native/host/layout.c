@@ -30,13 +30,3 @@ void turn_point(int turn, int width, int height, double x, double y, double *to_
   *to_x = turn == 1 ? height - y : turn == 2 ? width - x : turn == 3 ? y : x;
   *to_y = turn == 1 ? x : turn == 2 ? height - y : turn == 3 ? width - x : y;
 }
-
-void turn_matrix(int turn, int width, int height, double m[6]) {
-  double turns[4][6] = {
-      {1, 0, 0, 0, 1, 0},
-      {0, 1, 0, -1, 0, height},
-      {-1, 0, width, 0, -1, height},
-      {0, -1, width, 1, 0, 0},
-  };
-  for (int i = 0; i < 6; i++) m[i] = turns[turn & 3][i];
-}

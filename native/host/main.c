@@ -11,12 +11,15 @@
 #include "host.h"
 #include "layout.h"
 #include "platform.h"
+#include "spin.h"
 #include "tasks.h"
 #include "textinput.h"
 
 int width = 1024, height = 768;
 int turn;
-static int held, keyboard_up;
+double short_of_turn;
+static int held, keyboard_up, turned_from;
+static uint64_t started, turn_began;  // turn_began is 0 while no turn is animated.
 static int dpi;
 static int sock = -1, wake[2];
 static FlutterEngine engine;
@@ -93,10 +96,25 @@ static void send_metrics(void) {
   FlutterEngineSendWindowMetricsEvent(engine, &metrics);
 }
 
+// Moves a turn's animation on. Returns how long to sleep, at most [wait] ms.
+static int animate(int wait) {
+  if (!turn_began) return wait;
+  double t = (FlutterEngineGetCurrentTime() - turn_began) / (SPIN_SECONDS * 1e9);
+  short_of_turn = spin_degrees(turned_from, turn, t);
+  if (t >= 1) turn_began = 0;
+  FlutterEngineScheduleFrame(engine);  // The last one too, so that it ends square.
+  return wait >= 0 && wait < 16 ? wait : 16;
+}
+
 // Draws the way the device is held, as far as the app allows.
 static void settle(void) {
   int next = turn_to_use(platform_orientations(), held, turn, width > height);
   if (next == turn) return;
+  // How the app first comes up is not a turn to watch.
+  if (FlutterEngineGetCurrentTime() - started > 2000000000u) {
+    turned_from = turn, turn_began = FlutterEngineGetCurrentTime();
+    short_of_turn = spin_degrees(turned_from, next, 0);
+  }
   turn = next;
   send_message(102 /* turn */, turn, NULL, 0);
   send_metrics();
@@ -178,18 +196,21 @@ int main(void) {
   FlutterEngineAOTDataSource source = {.type = kFlutterEngineAOTDataSourceTypeElfPath, .elf_path = "app.so"};
   FlutterEngineAOTData aot = NULL;
   if (FlutterEngineCreateAOTData(&source, &aot)) return puts("host: cannot load app.so"), 1;
+  static FlutterCompositor compositor;
+  renderer_compositor(&compositor);
   FlutterProjectArgs args = {
+      .compositor = compositor.struct_size ? &compositor : NULL,
       .struct_size = sizeof args, .assets_path = "flutter_assets", .icu_data_path = "icudtl.dat",
       .aot_data = aot, .log_message_callback = log_message, .platform_message_callback = platform_message, .custom_task_runners = &runners};
   int result = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
   printf("host: engine run %d\n", result);
   if (result) return 1;
+  started = FlutterEngineGetCurrentTime();
   send_metrics();
-
 
   for (;;) {
     struct pollfd fds[2] = {{sock, POLLIN}, {wake[0], POLLIN}};
-    poll(fds, 2, run_tasks());
+    poll(fds, 2, animate(run_tasks()));
     char drain[64];
     if (fds[1].revents && read(wake[0], drain, sizeof drain) < 0) break;
     if (!fds[0].revents) continue;
