@@ -82,4 +82,14 @@ void main() {
   test('no pubspec', () {
     expect(() => ProjectConfig.load(project), buildError('pubspec.yaml'));
   });
+
+  test('notifications are asked for', () {
+    final root = Directory.systemTemp.createTempSync('config');
+    addTearDown(() => root.deleteSync(recursive: true));
+    File('${root.path}/pubspec.yaml').writeAsStringSync('name: app\n');
+    expect(ProjectConfig.load(root).notifications, isFalse);
+    File('${root.path}/flutter_webos_ce.yaml')
+        .writeAsStringSync('notifications: true\n');
+    expect(ProjectConfig.load(root).notifications, isTrue);
+  });
 }

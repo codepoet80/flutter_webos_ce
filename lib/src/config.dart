@@ -18,6 +18,7 @@ class ProjectConfig {
     this.requiredMemory = 192,
     this.skipNative = const {},
     this.softwareRenderer = false,
+    this.notifications = false,
   });
 
   final String id, title, version, vendor, packageName;
@@ -29,6 +30,9 @@ class ProjectConfig {
 
   /// Whether to draw without the GPU, for a device where it freezes.
   final bool softwareRenderer;
+
+  /// Whether the package carries the app that posts its banners.
+  final bool notifications;
 
   /// Packages whose build scripts are not run.
   final Set<String> skipNative;
@@ -92,6 +96,10 @@ class ProjectConfig {
     if (renderer != 'gpu' && renderer != 'software') {
       throw BuildError('renderer must be gpu or software.');
     }
+    final notifications = settings['notifications'] ?? false;
+    if (notifications is! bool) {
+      throw BuildError('notifications must be true or false.');
+    }
     return ProjectConfig(
       id: id,
       title: line('title', name),
@@ -103,6 +111,7 @@ class ProjectConfig {
       requiredMemory: memory,
       skipNative: {for (final name in skip) '$name'},
       softwareRenderer: renderer == 'software',
+      notifications: notifications,
     );
   }
 

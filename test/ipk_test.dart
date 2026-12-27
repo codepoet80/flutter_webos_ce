@@ -99,4 +99,33 @@ void main() {
       containsAll(['./usr', app, '$app/flutter_assets']),
     );
   });
+
+  test('notifications add a hidden app that posts banners', () {
+    final ipk = buildIpk(
+      config: ProjectConfig(
+        id: 'com.example.app',
+        title: 'My App',
+        version: '1.0.0',
+        vendor: 'Me',
+        packageName: 'app',
+        notifications: true,
+      ),
+      appFiles: {
+        'icon.png': PackageFile(Uint8List.fromList([1, 2, 3])),
+      },
+    );
+    final data = untar(arMembers(ipk)['data.tar.gz']!);
+    const helper = './usr/palm/applications/com.example.app.notify';
+    final info = jsonDecode(
+      utf8.decode(data.findFile('$helper/appinfo.json')!.readBytes()!),
+    ) as Map;
+    expect(
+      [info['id'], info['type'], info['noWindow'], info['visible']],
+      ['com.example.app.notify', 'web', true, false],
+    );
+    final page = utf8.decode(data.findFile('$helper/index.html')!.readBytes()!);
+    expect(page, contains('addBannerMessage'));
+    expect(page, contains('"com.example.app"'), reason: 'a tap opens the app');
+    expect(data.findFile('$helper/icon.png')!.readBytes(), [1, 2, 3]);
+  });
 }

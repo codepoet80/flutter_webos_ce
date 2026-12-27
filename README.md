@@ -31,6 +31,7 @@ Settings are optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
     required_memory: 192        # megabytes
     skip_native: [some_package] # build scripts not to run
     renderer: software          # if the GPU freezes the app; the default is gpu
+    notifications: true         # the app can post webOS banners
 
 ## Install on a device
 
@@ -69,6 +70,15 @@ The `flutter_webos/bus` channel calls webOS's service bus. Send, as UTF-8,
 is `1` for a call that keeps answering. Each answer arrives on the same channel as
 `id\njson`. A request or answer can be 4096 bytes at most. A TouchPad makes the call
 through `PDL_ServiceCall`; Lunacy does not have it, so `luna-send` is used there.
+
+## Notifications
+
+With `notifications: true` in flutter_webos_ce.yaml the package carries a second, hidden
+app, `<id>.notify`, because webOS lets only a JavaScript app post a banner. To post one,
+launch it over the bus (`palm://com.palm.applicationManager/launch`) with
+`{"id": "<id>.notify", "params": {"title": "...", "body": "..."}}`; `{"clear": true}`
+takes it away, and a tap on it opens your app. `FLUTTER_WEBOS_APP_ID` in the
+environment is your app's ID.
 
 ## Typing
 

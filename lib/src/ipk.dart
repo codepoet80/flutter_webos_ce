@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
 import 'config.dart';
+import 'notifier.dart';
 
 class PackageFile {
   PackageFile(this.bytes, {this.executable = false});
@@ -49,6 +50,25 @@ Uint8List buildIpk({
       }),
     ),
   };
+  if (config.notifications) {
+    final helper = '${config.id}.notify';
+    final folder = 'usr/palm/applications/$helper';
+    data['$folder/appinfo.json'] = text(
+      jsonEncode({
+        'id': helper,
+        'title': config.title,
+        'version': config.version,
+        'vendor': config.vendor,
+        'type': 'web',
+        'main': 'index.html',
+        'icon': 'icon.png',
+        'noWindow': true,
+        'visible': false,
+      }),
+    );
+    data['$folder/index.html'] = text(notifierPage(config.id));
+    if (appFiles['icon.png'] case final icon?) data['$folder/icon.png'] = icon;
+  }
   final installed = data.values.fold(0, (sum, f) => sum + f.bytes.length);
   final control = text(
     'Package: ${config.id}\n'
