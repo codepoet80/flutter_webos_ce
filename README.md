@@ -112,6 +112,8 @@ See [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Licenses
 
+flutter_webos_ce is licensed under the [Apache License 2.0](LICENSE).
+
 Third-party code in `native/vendor` is listed, with its licenses, in
 [native/vendor/NOTICE](native/vendor/NOTICE). Every package built carries `NOTICES.txt` for what it
 ships, including glibc under the LGPL.
