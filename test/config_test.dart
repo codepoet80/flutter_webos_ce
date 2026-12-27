@@ -88,8 +88,9 @@ void main() {
     addTearDown(() => root.deleteSync(recursive: true));
     File('${root.path}/pubspec.yaml').writeAsStringSync('name: app\n');
     expect(ProjectConfig.load(root).notifications, isFalse);
-    File('${root.path}/flutter_webos_ce.yaml')
-        .writeAsStringSync('notifications: true\n');
+    File(
+      '${root.path}/flutter_webos_ce.yaml',
+    ).writeAsStringSync('notifications: true\n');
     expect(ProjectConfig.load(root).notifications, isTrue);
   });
 }

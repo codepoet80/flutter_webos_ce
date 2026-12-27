@@ -8,3 +8,7 @@ SDL_OpenAudio
 SDL_PauseAudio
 SDL_PollEvent
 SDL_SetVideoMode
+SDL_NumJoysticks
+SDL_JoystickOpen
+SDL_JoystickUpdate
+SDL_JoystickGetAxis

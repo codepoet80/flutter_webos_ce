@@ -22,9 +22,9 @@ void main() {
       jsonDecode(utf8.decode(files['flutter_assets/FontManifest.json']!.bytes))
           as List<Object?>;
   Map<String, Object?> family(Map<String, PackageFile> files, String name) =>
-      families(files)
-          .cast<Map<String, Object?>>()
-          .singleWhere((f) => f['family'] == name);
+      families(
+        files,
+      ).cast<Map<String, Object?>>().singleWhere((f) => f['family'] == name);
   Map<String, PackageFile> appWith(List<String> names) => {
     'flutter_assets/FontManifest.json': manifest([
       for (final name in names)

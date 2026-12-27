@@ -40,6 +40,7 @@ int main(void) {
       '-Inative/host',
       '${work.path}/test.c',
       'native/host/textinput.c',
+      'native/host/json.c',
       '-o',
       '${work.path}/test',
     ]);
@@ -217,6 +218,7 @@ int main(void) {
         '-Inative/host',
         '${work.path}/test.c',
         'native/host/textinput.c',
+        'native/host/json.c',
         '-o',
         '${work.path}/test',
       ]);

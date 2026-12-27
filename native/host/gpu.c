@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include "host.h"
+#include "layout.h"
 
 void lunacy_gl_mode(int w, int h);
 int lunacy_gl_swap(void);
@@ -42,6 +43,12 @@ static bool present(void *data) {
   return true;
 }
 
+static FlutterTransformation turned(void *data) {
+  double m[6];
+  turn_matrix(turn, width, height, m);
+  return (FlutterTransformation){m[0], m[1], m[2], m[3], m[4], m[5], 0, 0, 1};
+}
+
 int renderer_start(FlutterRendererConfig *renderer) {
   int32_t mode[3] = {width, height, 0};
   send_message(1 /* LPDK_VIDEO_MODE */, 1 /* OpenGL ES */, mode, sizeof mode);
@@ -51,6 +58,7 @@ int renderer_start(FlutterRendererConfig *renderer) {
   renderer->open_gl.make_current = make_current;
   renderer->open_gl.clear_current = clear_current;
   renderer->open_gl.present = present;
+  renderer->open_gl.surface_transformation = turned;
   renderer->open_gl.fbo_callback = framebuffer;
   renderer->open_gl.gl_proc_resolver = resolve;
   return 0;

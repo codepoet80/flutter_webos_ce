@@ -89,8 +89,9 @@ about them.
 
 ## Not supported
 
-Rotation and screen scaling, `flutter run` and hot reload, CMake plugins, plugins that need a
-platform side, audio recording, copy and paste, and input methods that compose words. Plugins
+`flutter run` and hot reload, CMake plugins, plugins that need a
+platform side, audio recording, sharing the
+clipboard with other apps, and input methods that compose words. Plugins
 written in Dart are compiled in, but each needs trying on a device.
 
 ## Reporting a problem

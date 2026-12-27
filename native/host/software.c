@@ -9,10 +9,12 @@
 static uint32_t *pixels;
 
 static bool present(void *data, const void *from, size_t row_bytes, size_t rows) {
-  size_t w = row_bytes / 4 < (size_t)width ? row_bytes / 4 : (size_t)width;
-  for (size_t y = 0; y < rows && y < (size_t)height; y++) {
+  // The picture is as the app sees it; the launcher turns it onto the screen.
+  size_t across = turn & 1 ? height : width, down = turn & 1 ? width : height;
+  size_t w = row_bytes / 4 < across ? row_bytes / 4 : across;
+  for (size_t y = 0; y < rows && y < down; y++) {
     const uint32_t *source = (const uint32_t *)((const char *)from + y * row_bytes);
-    uint32_t *to = pixels + y * width;
+    uint32_t *to = pixels + y * across;
     for (size_t x = 0; x < w; x++) {  // Skia's BGRA to RGBX.
       uint32_t p = source[x];
       to[x] = 0xff000000 | (p & 0x0000ff00) | ((p >> 16) & 0xff) | ((p & 0xff) << 16);

@@ -50,6 +50,17 @@ is wanted, the bottom of the screen is reported as covered (`MediaQuery.viewInse
 PDK app no keyboard height, so it is estimated from the screen's density: 50 mm, at most half the
 screen. It may be too much or too little on a given device.
 
+## The screen
+
+The interface is sized by the screen's density, and never narrower than 360 logical pixels. An app
+turns with the device, using the accelerometer; `SystemChrome.setPreferredOrientations` limits
+which ways it turns. webOS is not told which way the app is drawing, so its own keyboard and
+banners may stay put.
+
+## Copy and paste
+
+`Clipboard` works within your app. Text is not shared with other apps.
+
 ## Sound
 
 A library that looks for JACK, as miniaudio does (and so `flutter_soloud`), finds a stand-in that

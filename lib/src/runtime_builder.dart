@@ -15,7 +15,7 @@ import 'ndk.dart';
 import 'sysroot.dart';
 
 /// Bump when the commands below change, so that cached runtimes are rebuilt.
-const _recipe = 13;
+const _recipe = 14;
 
 const _glibc = {
   'ld-2.19.so': ['ld', 'ld-linux-armhf.so.3'],
@@ -89,12 +89,14 @@ Future<Directory> buildRuntime({
   final library =
       engine.findFile('libflutter_engine.so') ??
       (throw BuildError('The engine download holds no libflutter_engine.so.'));
-  File(out('lib/libflutter_engine.so'))
-      .writeAsBytesSync(reorderRelPlt(library.readBytes()!));
+  File(
+    out('lib/libflutter_engine.so'),
+  ).writeAsBytesSync(reorderRelPlt(library.readBytes()!));
   for (final MapEntry(:key, :value) in _glibc.entries) {
     for (final name in value) {
-      File(p.join(sysroot.path, 'lib', 'arm-linux-gnueabihf', key))
-          .copySync(out('lib/$name'));
+      File(
+        p.join(sysroot.path, 'lib', 'arm-linux-gnueabihf', key),
+      ).copySync(out('lib/$name'));
     }
   }
 
@@ -144,6 +146,9 @@ Future<Directory> buildRuntime({
     source('host/main.c'),
     source('host/tasks.c'),
     source('host/textinput.c'),
+    source('host/json.c'),
+    source('host/layout.c'),
+    source('host/platform.c'),
     source('host/gpu.c'),
     object('gles.o'),
     ...link,
@@ -155,6 +160,9 @@ Future<Directory> buildRuntime({
     source('host/main.c'),
     source('host/tasks.c'),
     source('host/textinput.c'),
+    source('host/json.c'),
+    source('host/layout.c'),
+    source('host/platform.c'),
     source('host/software.c'),
     ...link,
     '-o',
@@ -178,8 +186,9 @@ Future<Directory> buildRuntime({
 
   // The launcher: soft-float, linked against stand-ins for the device's libraries.
   Directory(object('sys/gnu')).createSync(recursive: true);
-  File(source('launcher/stubs-soft.h'))
-      .copySync(object('sys/gnu/stubs-soft.h'));
+  File(
+    source('launcher/stubs-soft.h'),
+  ).copySync(object('sys/gnu/stubs-soft.h'));
   final resources = await run(clang, ['-print-resource-dir']);
   const softTarget = [
     '--target=armv7-linux-gnueabi',
@@ -218,6 +227,8 @@ Future<Directory> buildRuntime({
     'replay',
     'audio',
     'bus',
+    'tilt',
+    'tilt_turn',
   ]) {
     launcher.add(object('$name.o'));
     await run(clang, [
@@ -242,8 +253,9 @@ Future<Directory> buildRuntime({
       );
     }
     File(object('$soname.c')).writeAsStringSync('$c');
-    File(object('$soname.map'))
-        .writeAsStringSync('GLIBC_2.4 { global: *; };\n');
+    File(
+      object('$soname.map'),
+    ).writeAsStringSync('GLIBC_2.4 { global: *; };\n');
     stubs.add(object(soname));
     await run(clang, [
       ...softTarget,

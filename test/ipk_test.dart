@@ -116,9 +116,11 @@ void main() {
     );
     final data = untar(arMembers(ipk)['data.tar.gz']!);
     const helper = './usr/palm/applications/com.example.app.notify';
-    final info = jsonDecode(
-      utf8.decode(data.findFile('$helper/appinfo.json')!.readBytes()!),
-    ) as Map;
+    final info =
+        jsonDecode(
+              utf8.decode(data.findFile('$helper/appinfo.json')!.readBytes()!),
+            )
+            as Map;
     expect(
       [info['id'], info['type'], info['noWindow'], info['visible']],
       ['com.example.app.notify', 'web', true, false],

@@ -28,6 +28,9 @@ Each embeds the Flutter engine. `gpu.c` forwards OpenGL ES calls to the launcher
 Lunacy (`native/vendor/lunacy`), which the launcher replays on the device's GPU (`replay.c`).
 `software.c` draws into a file both sides map into memory.
 
+webOS keeps the screen the device's own way up, so an app turns its own picture: the launcher reads
+the accelerometer (`tilt.c`), and the program decides the turn, draws turned and maps touches back.
+
 ## The build (`lib/src`)
 
 1. `app_compiler.dart` compiles the app's Dart to ARM and bundles its assets.

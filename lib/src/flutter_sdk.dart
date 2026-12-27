@@ -25,9 +25,11 @@ class FlutterSdk {
     try {
       final result = await Process.run('flutter', ['--version', '--machine']);
       final text = result.stdout as String;
-      final json = jsonDecode(
-        text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1),
-      ) as Map<String, Object?>;
+      final json =
+          jsonDecode(
+                text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1),
+              )
+              as Map<String, Object?>;
       return FlutterSdk(
         root: Directory(json['flutterRoot']! as String),
         engineRevision: json['engineRevision']! as String,

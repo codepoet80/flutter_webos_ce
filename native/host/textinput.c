@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "json.h"
 #include "textinput.h"
 
 // The field: its text in UTF-16, as the framework counts it, and the selection.
@@ -11,73 +12,7 @@ static int client, attached, multiline;
 static char action[48] = "TextInputAction.done";
 static int high;  // The first half of a character that comes in two keys.
 
-// ---- reading JSON: each function takes and returns a place in a NUL-terminated string
-
-static const char *space(const char *p) {
-  while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t') p++;
-  return p;
-}
-
-static const char *after_string(const char *p) {
-  for (p++; *p && *p != '"'; p++)
-    if (*p == '\\' && p[1]) p++;
-  return *p ? p + 1 : p;
-}
-
-static const char *after_value(const char *p) {
-  p = space(p);
-  if (*p == '"') return after_string(p);
-  int depth = 0;
-  do {
-    if (*p == '"') {
-      p = after_string(p);
-      continue;
-    }
-    if (*p == '{' || *p == '[') depth++;
-    else if (*p == '}' || *p == ']') {
-      if (!depth) return p;
-      depth--;
-    } else if (*p == ',' && !depth) {
-      return p;
-    }
-    p++;
-  } while (*p && (depth || (*p != ',' && *p != '}' && *p != ']')));
-  return p;
-}
-
-// The value of [key] in the object at [p], or NULL.
-static const char *member(const char *p, const char *key) {
-  if (!p || *(p = space(p)) != '{') return NULL;
-  size_t n = strlen(key);
-  for (p = space(p + 1); *p == '"';) {
-    const char *name = p + 1;
-    p = space(after_string(p));
-    if (*p != ':') return NULL;
-    const char *value = space(p + 1);
-    if (!strncmp(name, key, n) && name[n] == '"') return value;
-    p = space(after_value(value));
-    if (*p == ',') p = space(p + 1);
-  }
-  return NULL;
-}
-
-// The [index]th value of the array at [p], or NULL.
-static const char *element(const char *p, int index) {
-  if (!p || *(p = space(p)) != '[') return NULL;
-  for (p = space(p + 1); *p && *p != ']'; index--) {
-    if (!index) return p;
-    p = space(after_value(p));
-    if (*p == ',') p = space(p + 1);
-  }
-  return NULL;
-}
-
 static int number(const char *p, int otherwise) { return p ? atoi(p) : otherwise; }
-
-static int is(const char *p, const char *string) {
-  size_t n = strlen(string);
-  return p && *p == '"' && !strncmp(p + 1, string, n) && p[n + 1] == '"';
-}
 
 // ---- the field
 
@@ -201,14 +136,14 @@ static void perform(textinput_send send) {
 // ---- what comes in
 
 static void set_client(const char *args) {
-  const char *config = element(args, 1);
-  client = number(element(args, 0), 0);
+  const char *config = json_element(args, 1);
+  client = number(json_element(args, 0), 0);
   attached = 1;
   length = base = extent = high = 0;
-  multiline = is(member(member(config, "inputType"), "name"), "TextInputType.multiline");
-  const char *wanted = member(config, "inputAction");
+  multiline = json_is(json_member(json_member(config, "inputType"), "name"), "TextInputType.multiline");
+  const char *wanted = json_member(config, "inputAction");
   if (wanted && *wanted == '"')
-    snprintf(action, sizeof action, "%.*s", (int)(after_string(wanted) - wanted - 2), wanted + 1);
+    snprintf(action, sizeof action, "%.*s", (int)(json_after_value(wanted) - wanted - 2), wanted + 1);
 }
 
 static int place(const char *p) {
@@ -221,19 +156,19 @@ int textinput_receive(const char *message, size_t n) {
   if (!json) abort();
   memcpy(json, message, n);
   json[n] = 0;
-  const char *method = member(json, "method"), *args = member(json, "args");
+  const char *method = json_member(json, "method"), *args = json_member(json, "args");
   int keyboard = -1;
-  if (is(method, "TextInput.setClient")) {
+  if (json_is(method, "TextInput.setClient")) {
     set_client(args);
-  } else if (is(method, "TextInput.setEditingState")) {
-    set_text(member(args, "text"));
-    base = place(member(args, "selectionBase"));
-    extent = place(member(args, "selectionExtent"));
-  } else if (is(method, "TextInput.show")) {
+  } else if (json_is(method, "TextInput.setEditingState")) {
+    set_text(json_member(args, "text"));
+    base = place(json_member(args, "selectionBase"));
+    extent = place(json_member(args, "selectionExtent"));
+  } else if (json_is(method, "TextInput.show")) {
     keyboard = 1;
-  } else if (is(method, "TextInput.hide")) {
+  } else if (json_is(method, "TextInput.hide")) {
     keyboard = 0;
-  } else if (is(method, "TextInput.clearClient")) {
+  } else if (json_is(method, "TextInput.clearClient")) {
     attached = 0, keyboard = 0;
   }
   free(json);

@@ -9,10 +9,14 @@
 #include <time.h>
 #include <unistd.h>
 #include "host.h"
+#include "layout.h"
+#include "platform.h"
 #include "tasks.h"
 #include "textinput.h"
 
 int width = 1024, height = 768;
+int turn;
+static int held, keyboard_up;
 static int dpi;
 static int sock = -1, wake[2];
 static FlutterEngine engine;
@@ -76,23 +80,38 @@ static void to_framework(const char *channel, const char *message, size_t length
 
 static void to_text_field(const char *message, size_t length) { to_framework("flutter/textinput", message, length); }
 
-// The screen's size, and how much of its bottom the keyboard covers.
-static void send_metrics(int keyboard) {
+// The size the app sees, and how much of the screen's bottom the keyboard
+// covers: on a turned picture that is one of its other sides.
+static void send_metrics(void) {
+  int across = turn & 1 ? height : width, down = turn & 1 ? width : height;
+  double covered = keyboard_up ? keyboard_height(height, dpi) : 0;
   FlutterWindowMetricsEvent metrics = {
-      .struct_size = sizeof metrics, .width = width, .height = height,
-      .pixel_ratio = (width < height ? width : height) <= 480 ? (width < height ? width : height) / 360.0 : 1,
-      .physical_view_inset_bottom = keyboard ? keyboard_height(height, dpi) : 0};
+      .struct_size = sizeof metrics, .width = across, .height = down,
+      .pixel_ratio = pixel_ratio(width, height, dpi),
+      .physical_view_inset_top = turn == 2 ? covered : 0, .physical_view_inset_right = turn == 3 ? covered : 0,
+      .physical_view_inset_bottom = turn == 0 ? covered : 0, .physical_view_inset_left = turn == 1 ? covered : 0};
   FlutterEngineSendWindowMetricsEvent(engine, &metrics);
 }
 
-// What the framework asks of the system. Text input is answered; anything else
-// gets the empty reply that says there is nothing here.
+// Draws the way the device is held, as far as the app allows.
+static void settle(void) {
+  int next = turn_to_use(platform_orientations(), held, turn, width > height);
+  if (next == turn) return;
+  turn = next;
+  send_message(102 /* turn */, turn, NULL, 0);
+  send_metrics();
+}
+
+// What the framework asks of the system. What is not answered here gets the empty reply that says there is nothing here.
 static void platform_message(const FlutterPlatformMessage *m, void *data) {
   const char *reply = NULL;
   if (!strcmp(m->channel, "flutter/textinput")) {
     int keyboard = textinput_receive((const char *)m->message, m->message_size);
-    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0), send_metrics(keyboard);
+    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0), keyboard_up = keyboard, send_metrics();
     reply = "[null]";
+  } else if (!strcmp(m->channel, "flutter/platform")) {
+    reply = platform_receive((const char *)m->message, m->message_size);
+    settle();
   } else if (!strcmp(m->channel, "flutter_webos/bus") && m->message_size <= 4096) {
     send_message(101 /* bus */, 0, m->message, m->message_size);
     reply = "ok";
@@ -123,7 +142,7 @@ static void touch(int finger, const int32_t *p) {
   FlutterPointerEvent e = {.struct_size = sizeof e};
   e.phase = p[0] == 0 ? kDown : p[0] == 1 ? kMove : kUp;
   e.timestamp = FlutterEngineGetCurrentTime() / 1000;
-  e.x = p[1], e.y = p[2];
+  turn_point(turn, width, height, p[1], p[2], &e.x, &e.y);
   e.device = finger;
   e.device_kind = kFlutterPointerDeviceKindTouch;
   if (e.phase == kDown && !down[finger]) {
@@ -165,7 +184,7 @@ int main(void) {
   int result = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
   printf("host: engine run %d\n", result);
   if (result) return 1;
-  send_metrics(0);
+  send_metrics();
 
 
   for (;;) {
@@ -181,6 +200,7 @@ int main(void) {
     if (h[0] == 21 /* LPDK_KEY */ && h[1]) key((const int32_t *)payload);
     if (h[0] == 22 /* LPDK_QUIT */) break;
     if (h[0] == 23) in_front(h[1]);
+    if (h[0] == 24) held = h[1] & 3, settle();
     if (h[0] == 101 /* bus reply */) to_framework("flutter_webos/bus", (const char *)payload, h[2]);
   }
   FlutterEngineShutdown(engine);

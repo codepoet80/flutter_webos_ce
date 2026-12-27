@@ -160,10 +160,12 @@ Directory _without(Set<String> skip, File config, Directory work) {
         : config.uri.resolve('${entry['rootUri']}');
     entry['rootUri'] = '$root';
   }
-  File(p.join(tool.path, 'package_config.json'))
-      .writeAsStringSync(jsonEncode(json));
-  File(p.join(config.parent.path, 'package_graph.json'))
-      .copySync(p.join(tool.path, 'package_graph.json'));
+  File(
+    p.join(tool.path, 'package_config.json'),
+  ).writeAsStringSync(jsonEncode(json));
+  File(
+    p.join(config.parent.path, 'package_graph.json'),
+  ).copySync(p.join(tool.path, 'package_graph.json'));
   return view;
 }
 

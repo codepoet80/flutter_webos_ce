@@ -25,7 +25,7 @@ int audio_socket(void);
 void audio_ask(void);
 void audio_receive(void);
 int screen_open(void);
-void screen_show_picture(const uint8_t *rgbx);
+void screen_show_picture(const uint8_t *rgbx, int turn);
 void screen_failed(void);
 
 // input.c: passes touches to `video`, when it is open. Returns 1 when the card is closed.

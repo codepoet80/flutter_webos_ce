@@ -8,7 +8,7 @@
 int width, height;
 
 int screen_open(void) {
-  if (SDL_Init(0x20 /* video */)) return say("launcher: SDL failed: %s", SDL_GetError()), -1;
+  if (SDL_Init(0x20 /* video */ | 0x200 /* joystick */)) return say("launcher: SDL failed: %s", SDL_GetError()), -1;
   SDL_EnableUNICODE(1);  // So that key presses say which character they type.
   SDL_GL_SetAttribute(17 /* Palm's SDL_GL_CONTEXT_MAJOR_VERSION */, 2);
   const char *w = getenv("LUNACY_PDK_SCREEN_W"), *h = getenv("LUNACY_PDK_SCREEN_H");
@@ -34,25 +34,33 @@ static void text(int x, int y, int scale, const char *s, float r, float g, float
 }
 // The software-drawn program's picture, as one textured rectangle.
 static GLuint quad_program, quad_texture;
-void screen_show_picture(const uint8_t *pixels) {
+void screen_show_picture(const uint8_t *pixels, int turn) {
   if (!quad_program) {
-    const char *vs = "attribute vec2 p; varying vec2 t; void main() { t = vec2(p.x, 1.0 - p.y); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
+    const char *vs = "attribute vec2 p; attribute vec2 q; varying vec2 t; void main() { t = q; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }";
     const char *fs = "precision mediump float; varying vec2 t; uniform sampler2D s; void main() { gl_FragColor = vec4(texture2D(s, t).rgb, 1.0); }";
     GLuint v = glCreateShader(GL_VERTEX_SHADER), f = glCreateShader(GL_FRAGMENT_SHADER);
     glShaderSource(v, 1, &vs, NULL), glShaderSource(f, 1, &fs, NULL), glCompileShader(v), glCompileShader(f);
     quad_program = glCreateProgram(), glAttachShader(quad_program, v), glAttachShader(quad_program, f);
-    glBindAttribLocation(quad_program, 0, "p"), glLinkProgram(quad_program);
+    glBindAttribLocation(quad_program, 0, "p"), glBindAttribLocation(quad_program, 1, "q"), glLinkProgram(quad_program);
     glGenTextures(1, &quad_texture);
   }
+  // Where each corner of the screen falls on the picture, for each turn of it.
   static const float corners[] = {0, 0, 1, 0, 0, 1, 1, 1};
+  static const float from[4][8] = {
+      {0, 1, 1, 1, 0, 0, 1, 0},
+      {1, 1, 1, 0, 0, 1, 0, 0},
+      {1, 0, 0, 0, 1, 1, 0, 1},
+      {0, 0, 0, 1, 1, 0, 1, 1},
+  };
   glBindFramebuffer(GL_FRAMEBUFFER, 0), glViewport(0, 0, width, height), glDisable(GL_SCISSOR_TEST), glDisable(GL_BLEND);
   glDisable(GL_DEPTH_TEST), glDisable(GL_CULL_FACE), glDisable(GL_STENCIL_TEST), glColorMask(1, 1, 1, 1);
   glActiveTexture(GL_TEXTURE0), glBindTexture(GL_TEXTURE_2D, quad_texture);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, turn & 1 ? height : width, turn & 1 ? width : height, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
   glBindBuffer(GL_ARRAY_BUFFER, 0), glUseProgram(quad_program);
   glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, corners), glEnableVertexAttribArray(0);
+  glVertexAttribPointer(1, 2, GL_FLOAT, 0, 0, from[turn & 3]), glEnableVertexAttribArray(1);
   glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
   SDL_GL_SwapBuffers();
 }

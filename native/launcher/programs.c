@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include "bus.h"
 #include "launcher.h"
+#include "tilt.h"
 
 static uint8_t *payload;
 static size_t cap;
@@ -104,6 +105,8 @@ int program_run(int server, const char *program, int software, const char *state
   int video = -1, gl = -1, pipe_fd = out[0], status = 0, result = FAILED;
   int before = replay_frames(), frames = 0;
   double since = now(), first_frame = 0;
+  // How the device is held, as last told to the program, and the turn it draws with.
+  int held = -1, turn = 0;
   for (;;) {
     audio_ask();
     struct pollfd fds[5 + BUS_FDS] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}, {audio_socket(), POLLIN}};
@@ -121,11 +124,17 @@ int program_run(int server, const char *program, int software, const char *state
       else if (hello == 'A') audio_start(fd);
       else close(fd);
     }
+    int now_held = video >= 0 ? tilt_read(width > height) : -1;
+    if (now_held >= 0 && now_held != held) {
+      uint32_t message[3] = {24 /* held */, held = now_held, 0};
+      io_all(video, message, sizeof message, 1);
+    }
     if (fds[1].revents) {
       if (receive(video, h)) close(video), video = -1;
       else if (h[0] == 100 /* keyboard */) keyboard(h[1]);
       else if (h[0] == 101 /* bus */) program_socket = video, bus_request((const char *)payload, h[2], to_program);
-      else if (h[0] == 2 /* LPDK_FRAME */ && picture) screen_show_picture(picture), frames++;
+      else if (h[0] == 102 /* turn */) turn = h[1] & 3;
+      else if (h[0] == 2 /* LPDK_FRAME */ && picture) screen_show_picture(picture, turn), frames++;
     }
     if (fds[2].revents) {
       if (receive(gl, h)) close(gl), gl = -1;

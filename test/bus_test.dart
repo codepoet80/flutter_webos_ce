@@ -4,19 +4,17 @@ import 'package:test/test.dart';
 
 /// The launcher's calls to webOS's service bus, compiled for this computer.
 void main() {
-  test(
-    'calls go to PDL, or to luna-send where PDL will not make them',
-    () async {
-      final work = Directory.systemTemp.createTempSync('bus');
-      addTearDown(() => work.deleteSync(recursive: true));
-      File('${work.path}/luna-send').writeAsStringSync(r'''
+  test('calls go to PDL, or to luna-send where PDL will not make them', () async {
+    final work = Directory.systemTemp.createTempSync('bus');
+    addTearDown(() => work.deleteSync(recursive: true));
+    File('${work.path}/luna-send').writeAsStringSync(r'''
 #!/bin/sh
 echo "** a line that is not a reply"
 printf '{"args":"%s %s %s %s","payload":%s}\n' "$1" "$2" "$3" "$5" "$6"
 [ "$2" = 1 ] || echo '{"second":true}'
 ''');
-      await Process.run('chmod', ['755', '${work.path}/luna-send']);
-      File('${work.path}/test.c').writeAsStringSync(r'''
+    await Process.run('chmod', ['755', '${work.path}/luna-send']);
+    File('${work.path}/test.c').writeAsStringSync(r'''
 #include <assert.h>
 #include <poll.h>
 #include <stdio.h>
@@ -67,33 +65,32 @@ int main(int argc, char **argv) {
   return 0;
 }
 ''');
-      final compiled = await Process.run('cc', [
-        '-Inative/launcher',
-        '${work.path}/test.c',
-        'native/launcher/bus.c',
-        '-o',
-        '${work.path}/test',
-      ]);
-      expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
-      final ran = await Process.run('${work.path}/test', [
-        '${work.path}/luna-send',
-      ]);
-      expect(ran.stdout.toString().split('\n'), [
-        '7',
-        '{"args":"-n 1 -a palm://com.palm.audio/media/getVolume","payload":{"a":1}}',
-        '8',
-        '{"args":"-n 1000000 -a palm://com.palm.audio/media/status","payload":{}}',
-        '8',
-        '{"second":true}',
-        '9',
-        '{"returnValue":false,"errorText":"Not a service address."}',
-        'pdl luna://a/b {} 1',
-        '10',
-        '{"volume":3}',
-        '10',
-        '{"returnValue":false,"errorText":"The reply is too long."}',
-        '',
-      ], reason: '${ran.stderr}');
-    },
-  );
+    final compiled = await Process.run('cc', [
+      '-Inative/launcher',
+      '${work.path}/test.c',
+      'native/launcher/bus.c',
+      '-o',
+      '${work.path}/test',
+    ]);
+    expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
+    final ran = await Process.run('${work.path}/test', [
+      '${work.path}/luna-send',
+    ]);
+    expect(ran.stdout.toString().split('\n'), [
+      '7',
+      '{"args":"-n 1 -a palm://com.palm.audio/media/getVolume","payload":{"a":1}}',
+      '8',
+      '{"args":"-n 1000000 -a palm://com.palm.audio/media/status","payload":{}}',
+      '8',
+      '{"second":true}',
+      '9',
+      '{"returnValue":false,"errorText":"Not a service address."}',
+      'pdl luna://a/b {} 1',
+      '10',
+      '{"volume":3}',
+      '10',
+      '{"returnValue":false,"errorText":"The reply is too long."}',
+      '',
+    ], reason: '${ran.stderr}');
+  });
 }
