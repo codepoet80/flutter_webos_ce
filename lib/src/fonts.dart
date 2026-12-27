@@ -17,7 +17,8 @@ const _faces = [
 
 /// Where the engine looks for system fonts, and where in the app's folder it is
 /// told to look instead. Text that names no font family is drawn from these
-/// alone, and webOS's own are not ones the engine picks, if it has any at all.
+/// alone. The app's folder holds Roboto, and a link to the device's Arial: a
+/// TouchPad has it, and the engine takes Arial when it can.
 const _engineFonts = '/usr/share/fonts/';
 const _appFonts = 'sysfonts/';
 
@@ -52,6 +53,7 @@ void addFallbackFont(Map<String, PackageFile> files, Directory materialFonts) {
       File(p.join(materialFonts.path, name)).readAsBytesSync(),
     );
   }
+  files['${_appFonts}arial.ttf'] = PackageFile.link('${_engineFonts}arial.ttf');
   if (missing.isEmpty) return;
   final fonts = <Map<String, Object>>[];
   for (final (face, style) in _faces) {

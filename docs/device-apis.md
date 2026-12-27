@@ -78,5 +78,7 @@ its own name and as Arial, unless the app bundles those. Text asking for a font 
 have is drawn in Arial's stand-in.
 
 Text that names no font at all, as the labels of Flutter's desktop menus do, is drawn from the
-system fonts only. The build changes the engine to look for those in the app's `sysfonts/` folder,
-where the package puts Roboto, so fonts installed on the device are not used.
+system fonts only. The build changes the engine to look for those in the app's `sysfonts/` folder.
+The package puts Roboto there, and a link to the device's `/usr/share/fonts/arial.ttf`: where that
+file exists, as on a TouchPad, such text is drawn in Arial, and elsewhere in Roboto. No other font
+installed on the device is used.

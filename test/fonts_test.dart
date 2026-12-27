@@ -81,7 +81,16 @@ void main() {
       'sysfonts/Roboto-Italic.ttf',
       'sysfonts/Roboto-Medium.ttf',
       'sysfonts/Roboto-Bold.ttf',
+      'sysfonts/arial.ttf',
     ]);
+  });
+
+  // The engine takes Arial over Roboto where the link leads somewhere, as it
+  // does on a TouchPad.
+  test("the device's Arial is linked beside them", () {
+    final files = appWith(['MaterialIcons']);
+    addFallbackFont(files, fonts);
+    expect(files['sysfonts/arial.ttf']!.link, '/usr/share/fonts/arial.ttf');
   });
 
   test('the engine is told to look for system fonts in the app', () {

@@ -8,10 +8,14 @@ import 'config.dart';
 import 'notifier.dart';
 
 class PackageFile {
-  PackageFile(this.bytes, {this.executable = false});
+  PackageFile(this.bytes, {this.executable = false}) : link = null;
+
+  /// A symbolic link to [link], a path on the device.
+  PackageFile.link(String this.link) : bytes = Uint8List(0), executable = false;
 
   final Uint8List bytes;
   final bool executable;
+  final String? link;
 }
 
 /// An `.ipk`: an `ar` of the version, the control file and the files to install.
@@ -116,8 +120,10 @@ Uint8List _tarGz(Map<String, PackageFile> files) {
     }
     final file = files[path]!;
     archive.add(
-      ArchiveFile.bytes('./$path', file.bytes)
-        ..mode = file.executable ? 0x1ed : 0x1a4,
+      file.link == null
+          ? (ArchiveFile.bytes('./$path', file.bytes)
+              ..mode = file.executable ? 0x1ed : 0x1a4)
+          : ArchiveFile.symlink('./$path', file.link!),
     );
   }
   return Uint8List.fromList(

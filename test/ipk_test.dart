@@ -36,9 +36,18 @@ void main() {
     appFiles: {
       'launcher': PackageFile(Uint8List.fromList([1]), executable: true),
       'flutter_assets/a.txt': PackageFile(Uint8List.fromList([2, 3])),
+      'sysfonts/a.ttf': PackageFile.link('/usr/share/fonts/a.ttf'),
     },
   );
   const app = './usr/palm/applications/com.example.app';
+
+  test('a link is packed as a link', () {
+    final data = untar(arMembers(ipk)['data.tar.gz']!);
+    expect(
+      data.findFile('$app/sysfonts/a.ttf')!.symbolicLink,
+      '/usr/share/fonts/a.ttf',
+    );
+  });
 
   test('members in the order webOS expects', () {
     expect(arMembers(ipk).keys.toList(), [
