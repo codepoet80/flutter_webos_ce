@@ -1,0 +1,104 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:path/path.dart' as p;
+
+import 'config.dart';
+
+class PackageFile {
+  PackageFile(this.bytes, {this.executable = false});
+
+  final Uint8List bytes;
+  final bool executable;
+}
+
+/// An `.ipk`: an `ar` of the version, the control file and the files to install.
+/// [appFiles] are keyed by their path inside the app's folder.
+Uint8List buildIpk({
+  required ProjectConfig config,
+  required Map<String, PackageFile> appFiles,
+}) {
+  final app = 'usr/palm/applications/${config.id}';
+  PackageFile text(String s) => PackageFile(utf8.encode(s));
+  final data = <String, PackageFile>{
+    for (final MapEntry(:key, :value) in appFiles.entries) '$app/$key': value,
+    '$app/appinfo.json': text(
+      jsonEncode({
+        'id': config.id,
+        'title': config.title,
+        'version': config.version,
+        'vendor': config.vendor,
+        'type': 'pdk',
+        'main': 'launcher',
+        'icon': 'icon.png',
+        'uiRevision': 2,
+        'requiredMemory': config.requiredMemory,
+      }),
+    ),
+    'usr/palm/packages/${config.id}/packageinfo.json': text(
+      jsonEncode({
+        'package_format_version': 2,
+        'id': config.id,
+        'app': config.id,
+        'loc_name': config.title,
+        'vendor': config.vendor,
+        'version': config.version,
+      }),
+    ),
+  };
+  final installed = data.values.fold(0, (sum, f) => sum + f.bytes.length);
+  final control = text(
+    'Package: ${config.id}\n'
+    'Version: ${config.version}\n'
+    'Section: misc\n'
+    'Priority: optional\n'
+    'Architecture: armv7\n'
+    'Installed-Size: ${installed ~/ 1024 + 1}\n'
+    'Maintainer: ${config.vendor}\n'
+    'Description: ${config.title}\n'
+    'webOS-Package-Format-Version: 2\n'
+    'webOS-Packager-Version: x.y.x\n',
+  );
+
+  final out = BytesBuilder()..add(ascii.encode('!<arch>\n'));
+  void member(String name, Uint8List bytes) {
+    out.add(
+      ascii.encode(
+        '${name.padRight(16)}${'0'.padRight(12)}'
+        '${'0'.padRight(6)}${'0'.padRight(6)}${'100644'.padRight(8)}'
+        '${'${bytes.length}'.padRight(10)}`\n',
+      ),
+    );
+    out.add(bytes);
+    if (bytes.length.isOdd) out.addByte(10);
+  }
+
+  member('debian-binary', utf8.encode('2.0\n'));
+  member('control.tar.gz', _tarGz({'control': control}));
+  member('data.tar.gz', _tarGz(data));
+  return out.takeBytes();
+}
+
+Uint8List _tarGz(Map<String, PackageFile> files) {
+  final archive = Archive();
+  final folders = <String>{};
+  for (final path in files.keys.toList()..sort()) {
+    var folder = '';
+    for (final part in p.posix.split(p.posix.dirname(path))) {
+      if (part == '.') continue;
+      folder = '$folder$part/';
+      if (folders.add(folder)) {
+        archive.add(ArchiveFile.directory('./$folder')..mode = 0x1ed);
+      }
+    }
+    final file = files[path]!;
+    archive.add(
+      ArchiveFile.bytes('./$path', file.bytes)
+        ..mode = file.executable ? 0x1ed : 0x1a4,
+    );
+  }
+  return Uint8List.fromList(
+    GZipEncoder().encodeBytes(TarEncoder().encodeBytes(archive)),
+  );
+}

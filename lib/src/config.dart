@@ -57,8 +57,9 @@ class ProjectConfig {
       throw BuildError('The icon $iconPath does not exist.');
     }
     final memory = settings['required_memory'] ?? 192;
-    if (memory is! int)
+    if (memory is! int) {
       throw BuildError('required_memory must be a whole number.');
+    }
     return ProjectConfig(
       id: id,
       title: '${settings['title'] ?? name}',

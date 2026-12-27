@@ -1,0 +1,89 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_webos_ce/src/config.dart';
+import 'package:flutter_webos_ce/src/ipk.dart';
+import 'package:test/test.dart';
+
+Map<String, Uint8List> arMembers(Uint8List ar) {
+  expect(ascii.decode(ar.sublist(0, 8)), '!<arch>\n');
+  final members = <String, Uint8List>{};
+  var at = 8;
+  while (at < ar.length) {
+    final name = ascii.decode(ar.sublist(at, at + 16)).trim();
+    final size = int.parse(ascii.decode(ar.sublist(at + 48, at + 58)).trim());
+    members[name] = ar.sublist(at + 60, at + 60 + size);
+    at += 60 + size + size % 2;
+  }
+  return members;
+}
+
+Archive untar(Uint8List gz) =>
+    TarDecoder().decodeBytes(GZipDecoder().decodeBytes(gz));
+
+void main() {
+  final config = ProjectConfig(
+    id: 'com.example.app',
+    title: 'My "App"',
+    version: '1.2.3',
+    vendor: 'Me',
+    packageName: 'app',
+    requiredMemory: 200,
+  );
+  final ipk = buildIpk(
+    config: config,
+    appFiles: {
+      'launcher': PackageFile(Uint8List.fromList([1]), executable: true),
+      'flutter_assets/a.txt': PackageFile(Uint8List.fromList([2, 3])),
+    },
+  );
+  const app = './usr/palm/applications/com.example.app';
+
+  test('members in the order webOS expects', () {
+    expect(arMembers(ipk).keys.toList(), [
+      'debian-binary',
+      'control.tar.gz',
+      'data.tar.gz',
+    ]);
+    expect(utf8.decode(arMembers(ipk)['debian-binary']!), '2.0\n');
+  });
+
+  test('the app and package describe themselves', () {
+    final data = untar(arMembers(ipk)['data.tar.gz']!);
+    Map<String, Object?> json(String path) =>
+        jsonDecode(utf8.decode(data.findFile(path)!.readBytes()!));
+    final info = json('$app/appinfo.json');
+    expect(info['title'], 'My "App"');
+    expect(
+      [info['id'], info['version'], info['vendor']],
+      ['com.example.app', '1.2.3', 'Me'],
+    );
+    expect(
+      [info['type'], info['main'], info['uiRevision'], info['requiredMemory']],
+      ['pdk', 'launcher', 2, 200],
+    );
+    final package = json(
+      './usr/palm/packages/com.example.app/packageinfo.json',
+    );
+    expect(package['app'], 'com.example.app');
+    final control = untar(arMembers(ipk)['control.tar.gz']!);
+    final text = utf8.decode(control.findFile('./control')!.readBytes()!);
+    expect(text, contains('Package: com.example.app\n'));
+    expect(text, contains('Architecture: armv7\n'));
+  });
+
+  test('programs are executable and nothing extra is added', () {
+    final data = untar(arMembers(ipk)['data.tar.gz']!);
+    expect(data.findFile('$app/launcher')!.mode & 0x1ff, 0x1ed);
+    expect(data.findFile('$app/flutter_assets/a.txt')!.mode & 0x1ff, 0x1a4);
+    expect(
+      data.files.map((f) => f.name),
+      isNot(anyElement(anyOf(contains('PaxHeader'), contains('/._')))),
+    );
+    expect(
+      data.files.map((f) => f.name.replaceAll(RegExp(r'/$'), '')),
+      containsAll(['./usr', app, '$app/flutter_assets']),
+    );
+  });
+}
