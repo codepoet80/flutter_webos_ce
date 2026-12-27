@@ -78,14 +78,17 @@ Future<File> build(
     add('flutter_assets/$path', file);
   }
   addFallbackFont(files, app.fonts);
+  final downloads = Cache(cacheRoot, confirm: confirm);
   addNativeLibraries(
     files,
     await buildNativeLibraries(
       project,
       dart: sdk.dart,
-      sysroot: await assembleSysroot(Cache(cacheRoot, confirm: confirm)),
+      sysroot: await assembleSysroot(downloads),
       ndk: ndk,
       work: Directory(p.join(project.path, 'build', 'webos', 'intermediates')),
+      skip: config.skipNative,
+      sqliteSource: () => sqliteSource(downloads),
     ),
   );
   add('app.so', app.aot);

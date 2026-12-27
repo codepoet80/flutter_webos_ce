@@ -29,6 +29,7 @@ Settings are optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
     icon: assets/icon64.png     # 64x64; default: a plain square
     splash_icon: assets/icon192.png  # 192x192, shown while starting; default: the icon
     required_memory: 192        # megabytes
+    skip_native: [some_package] # build scripts not to run
 
 ## Install on a device
 
@@ -44,6 +45,8 @@ const isWebOS = bool.fromEnvironment('FLUTTER_WEBOS');
 Native code that a package builds with a build script (`hook/build.dart`) is compiled for webOS,
 against glibc 2.19. A script that downloads ready-made libraries does so as it would in any Flutter
 build, without asking here. Plugins that build native code with CMake are not compiled.
+The sqlite3 package would download a ready-made library: the tool compiles SQLite's source
+instead, fetched after asking, unless the app has its own `hooks: user_defines:`.
 
 webOS has no system fonts the engine can find, so the package gets the Flutter SDK's Roboto,
 under its own name and as Arial, unless the app bundles those. Text asking for a font the app

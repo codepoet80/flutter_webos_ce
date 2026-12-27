@@ -16,6 +16,7 @@ class ProjectConfig {
     this.icon,
     this.splashIcon,
     this.requiredMemory = 192,
+    this.skipNative = const {},
   });
 
   final String id, title, version, vendor, packageName;
@@ -24,6 +25,9 @@ class ProjectConfig {
   /// The larger picture shown while the app starts.
   final File? splashIcon;
   final int requiredMemory;
+
+  /// Packages whose build scripts are not run.
+  final Set<String> skipNative;
 
   static final _id = RegExp(r'^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$');
   static final _version = RegExp(r'^\d+\.\d+\.\d+$');
@@ -67,6 +71,10 @@ class ProjectConfig {
     if (memory is! int) {
       throw BuildError('required_memory must be a whole number.');
     }
+    final skip = settings['skip_native'] ?? const <Object?>[];
+    if (skip is! List) {
+      throw BuildError('skip_native must be a list of package names.');
+    }
     return ProjectConfig(
       id: id,
       title: '${settings['title'] ?? name}',
@@ -76,6 +84,7 @@ class ProjectConfig {
       icon: image('icon'),
       splashIcon: image('splash_icon'),
       requiredMemory: memory,
+      skipNative: {for (final name in skip) '$name'},
     );
   }
 

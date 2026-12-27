@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:code_assets/code_assets.dart';
 import 'package:file/local.dart';
 import 'package:hooks_runner/hooks_runner.dart';
@@ -9,6 +10,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'downloads.dart';
 import 'errors.dart';
 import 'ipk.dart';
 import 'ndk.dart';
@@ -23,6 +25,8 @@ Future<Map<String, File>> buildNativeLibraries(
   required Directory sysroot,
   required Directory ndk,
   required Directory work,
+  Set<String> skip = const {},
+  Future<File> Function()? sqliteSource,
 }) async {
   const fileSystem = LocalFileSystem();
   final root = Directory(p.normalize(p.absolute(project.path)));
@@ -30,12 +34,44 @@ Future<Map<String, File>> buildNativeLibraries(
       (loadYaml(File(p.join(root.path, 'pubspec.yaml')).readAsStringSync())
               as Map)['name']
           as String;
-  final layout = await PackageLayout.fromWorkingDirectory(
+  var layout = await PackageLayout.fromWorkingDirectory(
     fileSystem,
     root.uri,
     name,
     includeDevDependencies: false,
   );
+  final config = File.fromUri(layout.packageConfigUri);
+  final workspace = File(
+    p.join(p.dirname(p.dirname(config.path)), 'pubspec.yaml'),
+  );
+  var settings = workspace.uri;
+  if (sqliteSource != null &&
+      !skip.contains('sqlite3') &&
+      _packages(config).contains('sqlite3') &&
+      !_hasUserDefines(workspace)) {
+    final source = await sqliteSource();
+    final own = File(p.join(p.absolute(work.path), 'settings', 'pubspec.yaml'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(
+        jsonEncode({
+          'name': name,
+          'hooks': {
+            'user_defines': {
+              'sqlite3': {'source': 'source', 'path': source.absolute.path},
+            },
+          },
+        }),
+      );
+    settings = own.uri;
+  }
+  if (skip.isNotEmpty) {
+    layout = await PackageLayout.fromWorkingDirectory(
+      fileSystem,
+      _without(skip, config, work).uri,
+      name,
+      includeDevDependencies: false,
+    );
+  }
   final log = StringBuffer();
   final runner = NativeAssetsBuildRunner(
     logger: Logger.detached('hooks')
@@ -44,9 +80,7 @@ Future<Map<String, File>> buildNativeLibraries(
     dartExecutable: dart.absolute.uri,
     fileSystem: fileSystem,
     packageLayout: layout,
-    userDefines: UserDefines(
-      workspacePubspec: layout.packageConfigUri.resolve('../pubspec.yaml'),
-    ),
+    userDefines: UserDefines(workspacePubspec: settings),
   );
   final result = await runner.build(
     extensions: [
@@ -69,6 +103,40 @@ Future<Map<String, File>> buildNativeLibraries(
             when code.linkMode is DynamicLoadingBundled)
           code.id: File.fromUri(code.file!),
   };
+}
+
+Set<String> _packages(File config) => {
+  for (final package
+      in (jsonDecode(config.readAsStringSync()) as Map)['packages'] as List)
+    (package as Map)['name'] as String,
+};
+
+bool _hasUserDefines(File pubspec) {
+  final yaml = loadYaml(pubspec.readAsStringSync()) as Map;
+  return (yaml['hooks'] as Map?)?['user_defines'] != null;
+}
+
+/// A copy of the project's package files in which the [skip]ped packages are
+/// empty folders, so no build script is found for them.
+Directory _without(Set<String> skip, File config, Directory work) {
+  final view = Directory(p.join(p.absolute(work.path), 'packages'));
+  final tool = Directory(p.join(view.path, '.dart_tool'))
+    ..createSync(recursive: true);
+  final empty = Directory(p.join(view.path, 'skipped'))..createSync();
+  final json = jsonDecode(config.readAsStringSync()) as Map<String, Object?>;
+  for (final package in json['packages']! as List) {
+    final entry = package as Map<String, Object?>;
+    // A relative root is relative to the file being copied.
+    final root = skip.contains(entry['name'])
+        ? empty.uri
+        : config.uri.resolve('${entry['rootUri']}');
+    entry['rootUri'] = '$root';
+  }
+  File(p.join(tool.path, 'package_config.json'))
+      .writeAsStringSync(jsonEncode(json));
+  File(p.join(config.parent.path, 'package_graph.json'))
+      .copySync(p.join(tool.path, 'package_graph.json'));
+  return view;
 }
 
 /// Stand-ins for the compiler tools that aim the NDK's at webOS. Build scripts
@@ -103,6 +171,24 @@ CCompilerConfig _compiler(Directory sysroot, Directory ndk, Directory work) {
     archiver: tool('llvm-ar', const []),
     linker: tool('ld.lld', const []),
   );
+}
+
+/// SQLite's source file, fetched and unpacked into [cache].
+Future<File> sqliteSource(Cache cache) async {
+  final zip = (await cache.fetch([sqliteDownload]))[sqliteDownload.name]!;
+  final name = p.basenameWithoutExtension(sqliteDownload.name);
+  final file = File(p.join(cache.root.path, 'sqlite', name, 'sqlite3.c'));
+  if (file.existsSync()) return file;
+  final entry =
+      ZipDecoder()
+          .decodeBytes(zip.readAsBytesSync())
+          .findFile('$name/sqlite3.c') ??
+      (throw BuildError('${sqliteDownload.name} holds no sqlite3.c.'));
+  file.parent.createSync(recursive: true);
+  File('${file.path}.part')
+    ..writeAsBytesSync(entry.readBytes()!)
+    ..renameSync(file.path);
+  return file;
 }
 
 /// Puts [libraries] in the package, in place of the ones `flutter build bundle`

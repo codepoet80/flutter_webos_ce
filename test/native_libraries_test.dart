@@ -104,4 +104,107 @@ double answer(double x) { printf("asked"); return sqrt(x) * 42; }
     tags: 'slow',
     timeout: const Timeout(Duration(minutes: 8)),
   );
+
+  group(
+    'choosing what gets built',
+    () {
+      void write(String path, String text) => File('${root.path}/$path')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(text);
+
+      // A package whose script compiles the file its settings name, as sqlite3's
+      // does, or its own when there are none.
+      Future<Directory> app({String settings = ''}) async {
+        write('app/pubspec.yaml', '''
+name: app
+environment:
+  sdk: ^3.10.0
+dependencies:
+  sqlite3:
+    path: ../sqlite3
+  broken:
+    path: ../broken
+$settings''');
+        for (final (name, script) in [
+          (
+            'sqlite3',
+            '''
+  final path = input.userDefines.path('path');
+  await CBuilder.library(
+    name: 'sqlite3',
+    assetName: 'sqlite3.dart',
+    sources: [path?.toFilePath() ?? 'src/own.c'],
+  ).run(input: input, output: output);
+''',
+          ),
+          ('broken', "  throw StateError('cannot build this');\n"),
+        ]) {
+          write('$name/pubspec.yaml', '''
+name: $name
+environment:
+  sdk: ^3.10.0
+dependencies:
+  code_assets: any
+  hooks: any
+  native_toolchain_c: any
+''');
+          write('$name/hook/build.dart', '''
+import 'package:hooks/hooks.dart';
+import 'package:native_toolchain_c/native_toolchain_c.dart';
+
+void main(List<String> args) => build(args, (input, output) async {
+$script});
+''');
+        }
+        write(
+          'sqlite3/src/own.c',
+          'int from_the_package(void) { return 1; }\n',
+        );
+        write('given/sqlite3.c', 'int from_the_tool(void) { return 2; }\n');
+        final dart = await FlutterSdk.locate();
+        final got = await Process.run(dart.dart.path, [
+          'pub',
+          'get',
+          '--offline',
+        ], workingDirectory: '${root.path}/app');
+        expect(got.exitCode, 0, reason: '${got.stderr}');
+        return Directory('${root.path}/app');
+      }
+
+      Future<String> sqlite(Directory project) async {
+        final cache = Cache(
+          defaultCacheRoot(Platform.environment),
+          confirm: (_) => false,
+        );
+        final libraries = await buildNativeLibraries(
+          project,
+          dart: (await FlutterSdk.locate()).dart,
+          sysroot: await assembleSysroot(cache),
+          ndk: findNdk(Platform.environment)!,
+          work: Directory('${project.path}/build/webos/intermediates'),
+          skip: {'broken'},
+          sqliteSource: () async => File('${root.path}/given/sqlite3.c'),
+        );
+        return latin1.decode(libraries.values.single.readAsBytesSync());
+      }
+
+      test('sqlite3 is compiled from the source the tool supplies', () async {
+        expect(await sqlite(await app()), contains('from_the_tool'));
+      });
+
+      test("an app's own build settings are left alone", () async {
+        final project = await app(
+          settings: '''
+hooks:
+  user_defines:
+    sqlite3:
+      note: mine
+''',
+        );
+        expect(await sqlite(project), contains('from_the_package'));
+      });
+    },
+    tags: 'slow',
+    timeout: const Timeout(Duration(minutes: 8)),
+  );
 }

@@ -25,6 +25,13 @@ final engineDownload = Download(
   sha256: '0b0f7c3d7b5288d6ec64f8bfb967e982d94023f2637104d4a75ff577754070f5',
 );
 
+/// SQLite's source as one file: the version the sqlite3 package builds.
+final sqliteDownload = Download(
+  name: 'sqlite-amalgamation-3500200.zip',
+  url: Uri.parse('https://sqlite.org/2025/sqlite-amalgamation-3500200.zip'),
+  sha256: '387991de2834b5da2894119ff4173a9ea0779ea55ebcf53d9a40b24d1dc2484e',
+);
+
 Download _debian(String name, String sha1, String sha256) => Download(
   name: name,
   url: Uri.parse('https://snapshot.debian.org/file/$sha1'),

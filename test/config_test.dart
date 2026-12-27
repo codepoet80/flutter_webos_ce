@@ -70,6 +70,15 @@ void main() {
     expect(() => ProjectConfig.load(project), buildError('nope.png'));
   });
 
+  test('packages whose native code is skipped', () {
+    write('pubspec.yaml', 'name: a\n');
+    expect(ProjectConfig.load(project).skipNative, isEmpty);
+    write('flutter_webos_ce.yaml', 'skip_native: [flutter_soloud]\n');
+    expect(ProjectConfig.load(project).skipNative, {'flutter_soloud'});
+    write('flutter_webos_ce.yaml', 'skip_native: flutter_soloud\n');
+    expect(() => ProjectConfig.load(project), buildError('skip_native'));
+  });
+
   test('no pubspec', () {
     expect(() => ProjectConfig.load(project), buildError('pubspec.yaml'));
   });
