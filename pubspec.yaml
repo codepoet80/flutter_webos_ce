@@ -1,6 +1,7 @@
 name: flutter_webos_ce
 description: Build a Flutter app as a webOS package (.ipk).
 version: 0.1.0
+repository: https://github.com/hanskokx/flutter_webos_ce
 publish_to: none
 environment:
   sdk: ^3.14.0

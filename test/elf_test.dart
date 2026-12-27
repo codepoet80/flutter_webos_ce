@@ -78,22 +78,29 @@ void main() {
     expect(() => reorderRelPlt(other), throwsA(isA<BuildError>()));
   });
 
-  final spike = '${Platform.environment['HOME']}/Projects/amped-webos-test';
-  test('matches the spike script on the real engine', () async {
-    final out = File(
-      '${Directory.systemTemp.createTempSync('elf').path}/engine',
-    );
-    final run = await Process.run('python3', [
-      '-I',
-      '$spike/fix_relplt.py',
-      '$spike/engine/libflutter_engine.so',
-      out.path,
-    ]);
-    expect(run.exitCode, 0, reason: '${run.stderr}');
-    final ours = reorderRelPlt(
-      File('$spike/engine/libflutter_engine.so').readAsBytesSync(),
-    );
-    expect(ours, out.readAsBytesSync());
-    out.parent.deleteSync(recursive: true);
-  }, skip: File('$spike/fix_relplt.py').existsSync() ? false : 'no spike here');
+  // A folder holding an engine and the Python script that first did the reordering.
+  final spike = Platform.environment['FLUTTER_WEBOS_CE_SPIKE'] ?? '';
+  test(
+    'matches the spike script on the real engine',
+    () async {
+      final out = File(
+        '${Directory.systemTemp.createTempSync('elf').path}/engine',
+      );
+      final run = await Process.run('python3', [
+        '-I',
+        '$spike/fix_relplt.py',
+        '$spike/engine/libflutter_engine.so',
+        out.path,
+      ]);
+      expect(run.exitCode, 0, reason: '${run.stderr}');
+      final ours = reorderRelPlt(
+        File('$spike/engine/libflutter_engine.so').readAsBytesSync(),
+      );
+      expect(ours, out.readAsBytesSync());
+      out.parent.deleteSync(recursive: true);
+    },
+    skip: File('$spike/fix_relplt.py').existsSync()
+        ? false
+        : 'FLUTTER_WEBOS_CE_SPIKE is not set',
+  );
 }
