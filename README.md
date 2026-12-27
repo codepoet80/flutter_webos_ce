@@ -55,10 +55,16 @@ does not have is drawn in Arial's stand-in.
 
 The app writes a log to `/media/internal/<app id>.log`, on the device's USB drive.
 
+## Typing
+
+Text fields open the device's keyboard, and the back gesture goes back a page. The keyboard
+covers the bottom of the app, which is not told how much. Copy and paste, and words composed by
+an input method, do not work.
+
 ## Not supported yet
 
-Keyboard and text input, pause and resume, the back gesture, rotation and screen scaling,
-platform services, plugins with native code, sound, and `flutter run`. Plugins written in Dart are
+Pause and resume, rotation and screen scaling,
+platform services, plugins with CMake native code, sound, and `flutter run`. Plugins written in Dart are
 compiled in, but none has been tried on a device.
 Apps built for Linux see `Platform.isLinux`.
 

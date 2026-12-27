@@ -13,6 +13,7 @@ void say(const char *format, ...);
 int io_all(int fd, void *bytes, size_t n, int writing);
 
 // screen.c
+void keyboard(int on);
 int screen_open(void);
 void screen_show_picture(const uint8_t *rgbx);
 void screen_failed(void);

@@ -103,6 +103,7 @@ int program_run(int server, const char *program, int software, const char *state
     }
     if (fds[1].revents) {
       if (receive(video, h)) close(video), video = -1;
+      else if (h[0] == 100 /* keyboard */) keyboard(h[1]);
       else if (h[0] == 2 /* LPDK_FRAME */ && picture) screen_show_picture(picture), frames++;
     }
     if (fds[2].revents) {

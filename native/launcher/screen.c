@@ -9,6 +9,7 @@ int width, height;
 
 int screen_open(void) {
   if (SDL_Init(0x20 /* video */)) return say("launcher: SDL failed: %s", SDL_GetError()), -1;
+  SDL_EnableUNICODE(1);  // So that key presses say which character they type.
   SDL_GL_SetAttribute(17 /* Palm's SDL_GL_CONTEXT_MAJOR_VERSION */, 2);
   const char *w = getenv("LUNACY_PDK_SCREEN_W"), *h = getenv("LUNACY_PDK_SCREEN_H");
   SDL_Surface *screen = SDL_SetVideoMode(w ? atoi(w) : 0, h ? atoi(h) : 0, 0, 2 /* SDL_OPENGL */);

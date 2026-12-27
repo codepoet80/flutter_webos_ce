@@ -17,6 +17,15 @@
 int lunacy;
 char app_id[128] = "flutter-app", log_path[256];
 
+static void *pdl;
+
+// The on-screen keyboard, which webOS's own library shows and hides.
+void keyboard(int on) {
+  int (*set)(int) = pdl ? (int (*)(int))dlsym(pdl, "PDL_SetKeyboardState") : NULL;
+  if (set) set(on);
+  else say("launcher: there is no keyboard to %s", on ? "show" : "hide");
+}
+
 static void read_app_id(void) {
   char json[4096];
   int fd = open("appinfo.json", O_RDONLY);
@@ -69,7 +78,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 3; i++)
     if (chmod(programs[i], 0755)) say("launcher: cannot make %s executable", programs[i]);
 
-  void *pdl = dlopen("libpdl.so", RTLD_NOW);
+  pdl = dlopen("libpdl.so", RTLD_NOW);
   if (pdl) {
     int (*init)(unsigned) = (int (*)(unsigned))dlsym(pdl, "PDL_Init");
     if (init) init(0);

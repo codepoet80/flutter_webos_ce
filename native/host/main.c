@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include "host.h"
 #include "tasks.h"
+#include "textinput.h"
 
 int width = 1024, height = 768;
 static int sock = -1, wake[2];
@@ -66,6 +67,37 @@ static int run_tasks(void) {
 
 static void log_message(const char *tag, const char *message, void *data) { printf("%s: %s\n", tag, message); }
 
+static void to_framework(const char *channel, const char *message, size_t length) {
+  FlutterPlatformMessage m = {
+      .struct_size = sizeof m, .channel = channel, .message = (const uint8_t *)message, .message_size = length};
+  FlutterEngineSendPlatformMessage(engine, &m);
+}
+
+static void to_text_field(const char *message, size_t length) { to_framework("flutter/textinput", message, length); }
+
+// What the framework asks of the system. Text input is answered; anything else
+// gets the empty reply that says there is nothing here.
+static void platform_message(const FlutterPlatformMessage *m, void *data) {
+  const char *reply = NULL;
+  if (!strcmp(m->channel, "flutter/textinput")) {
+    int keyboard = textinput_receive((const char *)m->message, m->message_size);
+    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0);
+    reply = "[null]";
+  }
+  if (m->response_handle)
+    FlutterEngineSendPlatformMessageResponse(engine, m->response_handle, (const uint8_t *)reply,
+                                             reply ? strlen(reply) : 0);
+}
+
+static void key(const int32_t *p) {
+  if (p[0] == 27 /* Escape, which webOS's back gesture sends */) {
+    static const char back[] = "{\"method\":\"popRoute\",\"args\":null}";
+    to_framework("flutter/navigation", back, sizeof back - 1);
+  } else {
+    textinput_key(p[0], p[1], to_text_field);
+  }
+}
+
 static void touch(int finger, const int32_t *p) {
   static int down[10];
   if (finger < 0 || finger > 9) return;
@@ -109,7 +141,7 @@ int main(void) {
   if (FlutterEngineCreateAOTData(&source, &aot)) return puts("host: cannot load app.so"), 1;
   FlutterProjectArgs args = {
       .struct_size = sizeof args, .assets_path = "flutter_assets", .icu_data_path = "icudtl.dat",
-      .aot_data = aot, .log_message_callback = log_message, .custom_task_runners = &runners};
+      .aot_data = aot, .log_message_callback = log_message, .platform_message_callback = platform_message, .custom_task_runners = &runners};
   int result = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
   printf("host: engine run %d\n", result);
   if (result) return 1;
@@ -129,6 +161,7 @@ int main(void) {
     uint8_t payload[4096];
     if (io_all(sock, h, sizeof h, 0) || h[2] > sizeof payload || io_all(sock, payload, h[2], 0)) break;
     if (h[0] == 20 /* LPDK_TOUCH */) touch(h[1], (const int32_t *)payload);
+    if (h[0] == 21 /* LPDK_KEY */ && h[1]) key((const int32_t *)payload);
     if (h[0] == 22 /* LPDK_QUIT */) break;
   }
   FlutterEngineShutdown(engine);
