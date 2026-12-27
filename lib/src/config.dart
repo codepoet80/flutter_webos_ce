@@ -57,8 +57,9 @@ class ProjectConfig {
       final path = settings[key];
       if (path == null) return null;
       final file = File(p.join(project.path, '$path'));
-      if (!file.existsSync())
+      if (!file.existsSync()) {
         throw BuildError('The icon $path does not exist.');
+      }
       return file;
     }
 
