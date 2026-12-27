@@ -36,6 +36,9 @@ static void open_log(void) {
   const char *folders[] = {"/media/internal", "/tmp"};
   for (int i = 0; i < 2; i++) {
     snprintf(log_path, sizeof log_path, "%s/%s.log", folders[i], app_id);
+    char previous[sizeof log_path + 8];
+    snprintf(previous, sizeof previous, "%s.old", log_path);
+    rename(log_path, previous);  // The last start's, which may have crashed.
     int fd = open(log_path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
     if (fd >= 0) {
       dup2(fd, 1), dup2(fd, 2);
@@ -84,7 +87,9 @@ int main(int argc, char **argv) {
   char state[200];
   snprintf(state, sizeof state, "/media/internal/.%s.state", app_id);
   int result = FAILED;
-  if (access(state, F_OK) == 0) {
+  if (access("software", F_OK) == 0) {
+    say("launcher: this app is set to draw in software");
+  } else if (access(state, F_OK) == 0) {
     say("launcher: the last start with the GPU did not finish, so this one skips it");
     unlink(state);
   } else {

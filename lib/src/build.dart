@@ -34,17 +34,21 @@ Future<File> build(
   Directory project, {
   required Directory output,
   required bool assumeYes,
+  void Function(String step)? progress,
 }) async {
+  progress ??= (_) {};
   final config = ProjectConfig.load(project);
   final ndk =
       findNdk(Platform.environment) ??
       (throw BuildError(
         'No Android NDK found. Install one, or set ANDROID_NDK_HOME.',
       ));
+  checkNdk(ndk);
   bool confirm(List<Download> missing) =>
       confirmDownloads(missing, assumeYes: assumeYes);
   // The app comes first: what is wrong with it shows before anything is downloaded.
   final sdk = await FlutterSdk.locate();
+  progress('Compiling the app');
   final app = await compileApp(sdk, project, confirm: confirm);
   if (app.nativePlugins.isNotEmpty) {
     stderr.writeln(
@@ -53,6 +57,7 @@ Future<File> build(
     );
   }
   final cacheRoot = defaultCacheRoot(Platform.environment);
+  progress('Preparing the runtime');
   final runtime = await buildRuntime(
     cache: Cache(cacheRoot, confirm: confirm),
     engineRevision: engineRevision,
@@ -79,6 +84,7 @@ Future<File> build(
   }
   addFallbackFont(files, app.fonts);
   final downloads = Cache(cacheRoot, confirm: confirm);
+  progress('Building native code');
   addNativeLibraries(
     files,
     await buildNativeLibraries(
@@ -91,7 +97,10 @@ Future<File> build(
       sqliteSource: () => sqliteSource(downloads),
     ),
   );
+  progress('Packaging');
   add('app.so', app.aot);
+  // The launcher starts the software program when this file is there.
+  if (config.softwareRenderer) files['software'] = PackageFile(Uint8List(0));
   add('icudtl.dat', app.icudtl);
   files['icon.png'] = PackageFile(
     config.icon?.readAsBytesSync() ?? placeholderIcon(),

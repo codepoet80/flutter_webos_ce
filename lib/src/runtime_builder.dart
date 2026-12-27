@@ -65,8 +65,9 @@ Future<Directory> buildRuntime({
   final sysroot = await assembleSysroot(cache);
   final files = await cache.fetch([engineDownload]);
 
-  final work = Directory('${runtime.path}.part');
-  if (work.existsSync()) work.deleteSync(recursive: true);
+  // A folder of its own, so that two builds at once don't collide.
+  runtime.parent.createSync(recursive: true);
+  final work = runtime.parent.createTempSync('part-');
   Directory(p.join(work.path, 'lib')).createSync(recursive: true);
   final objects = Directory(p.join(work.path, 'objects'))..createSync();
   String out(String name) => p.join(work.path, name);
@@ -142,6 +143,7 @@ Future<Directory> buildRuntime({
   await run(clang, [
     ...hard,
     source('host/main.c'),
+    source('host/tasks.c'),
     source('host/gpu.c'),
     object('gles.o'),
     ...link,
@@ -151,6 +153,7 @@ Future<Directory> buildRuntime({
   await run(clang, [
     ...hard,
     source('host/main.c'),
+    source('host/tasks.c'),
     source('host/software.c'),
     ...link,
     '-o',
@@ -263,6 +266,11 @@ Future<Directory> buildRuntime({
     file.writeAsBytesSync(reorderRelPlt(file.readAsBytesSync()));
   }
   objects.deleteSync(recursive: true);
-  work.renameSync(runtime.path);
+  try {
+    work.renameSync(runtime.path);
+  } on FileSystemException {
+    if (!runtime.existsSync()) rethrow;
+    work.deleteSync(recursive: true); // Another build got there first.
+  }
   return runtime;
 }

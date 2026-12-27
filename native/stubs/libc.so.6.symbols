@@ -33,6 +33,7 @@ poll
 printf
 read
 realloc
+rename
 setenv
 setvbuf
 signal

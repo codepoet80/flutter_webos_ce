@@ -43,6 +43,18 @@ void main() {
     expect(requests, 1);
   });
 
+  test('two builds fetching the same file do not collide', () async {
+    final got = await Future.wait([
+      cache().fetch([file('a')]),
+      cache().fetch([file('a')]),
+    ]);
+    expect(got.map((files) => files['f']!.readAsStringSync()), [
+      'hello',
+      'hello',
+    ]);
+    expect(left(), hasLength(1));
+  });
+
   test('a damaged download is rejected and not left behind', () async {
     await expectLater(
       cache().fetch([file('a', hash: '0' * 64)]),

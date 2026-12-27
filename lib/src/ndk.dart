@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import 'errors.dart';
+
 /// Where downloads and built runtimes are kept.
 Directory defaultCacheRoot(Map<String, String> environment) => Directory(
   environment['FLUTTER_WEBOS_CE_CACHE'] ??
@@ -26,6 +28,16 @@ Directory? findNdk(Map<String, String> environment) {
     if (versions.isNotEmpty) return versions.last;
   }
   return null;
+}
+
+/// Says so when [ndk] has not the compiler a build needs.
+void checkNdk(Directory ndk) {
+  if (!File(llvmTool(ndk, 'clang')).existsSync()) {
+    throw BuildError(
+      '${ndk.path} is not a complete Android NDK: it has no clang. '
+      'Install one, or point ANDROID_NDK_HOME at one.',
+    );
+  }
 }
 
 int _compare(String a, String b) {

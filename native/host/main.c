@@ -9,14 +9,13 @@
 #include <time.h>
 #include <unistd.h>
 #include "host.h"
+#include "tasks.h"
 
 int width = 1024, height = 768;
 static int sock = -1, wake[2];
 static FlutterEngine engine;
 static pthread_t main_thread;
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER, sending = PTHREAD_MUTEX_INITIALIZER;
-static struct { FlutterTask task; uint64_t at; } tasks[256];
-static int task_count;
+static pthread_mutex_t sending = PTHREAD_MUTEX_INITIALIZER;
 
 static int io_all(int fd, void *p, size_t n, int writing) {
   char *c = p;
@@ -50,32 +49,19 @@ int connect_launcher(const char *hello) {
 static bool on_main(void *data) { return pthread_equal(pthread_self(), main_thread); }
 
 static void post_task(FlutterTask task, uint64_t at, void *data) {
-  pthread_mutex_lock(&lock);
-  if (task_count < 256) tasks[task_count].task = task, tasks[task_count++].at = at;
-  pthread_mutex_unlock(&lock);
+  tasks_add(task, at);
   char c = 0;
   if (write(wake[1], &c, 1) != 1) perror("wake");
 }
 
 // Runs what is due and returns how long to sleep, in ms.
 static int run_tasks(void) {
-  for (;;) {
-    FlutterTask task;
-    int found = 0, wait = -1;
-    uint64_t now = FlutterEngineGetCurrentTime();
-    pthread_mutex_lock(&lock);
-    for (int i = 0; i < task_count; i++) {
-      if (tasks[i].at <= now) {
-        task = tasks[i].task, tasks[i] = tasks[--task_count], found = 1;
-        break;
-      }
-      int ms = (tasks[i].at - now) / 1000000 + 1;
-      if (wait < 0 || ms < wait) wait = ms;
-    }
-    pthread_mutex_unlock(&lock);
-    if (!found) return wait;
-    FlutterEngineRunTask(engine, &task);
-  }
+  FlutterTask task;
+  uint64_t next;
+  while (tasks_take(FlutterEngineGetCurrentTime(), &task, &next)) FlutterEngineRunTask(engine, &task);
+  if (!next) return -1;
+  uint64_t now = FlutterEngineGetCurrentTime();
+  return next > now ? (next - now) / 1000000 + 1 : 0;
 }
 
 static void log_message(const char *tag, const char *message, void *data) { printf("%s: %s\n", tag, message); }

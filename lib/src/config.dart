@@ -17,6 +17,7 @@ class ProjectConfig {
     this.splashIcon,
     this.requiredMemory = 192,
     this.skipNative = const {},
+    this.softwareRenderer = false,
   });
 
   final String id, title, version, vendor, packageName;
@@ -25,6 +26,9 @@ class ProjectConfig {
   /// The larger picture shown while the app starts.
   final File? splashIcon;
   final int requiredMemory;
+
+  /// Whether to draw without the GPU, for a device where it freezes.
+  final bool softwareRenderer;
 
   /// Packages whose build scripts are not run.
   final Set<String> skipNative;
@@ -75,16 +79,30 @@ class ProjectConfig {
     if (skip is! List) {
       throw BuildError('skip_native must be a list of package names.');
     }
+    // Each is one line of the package's control file.
+    String line(String key, String fallback) {
+      final value = '${settings[key] ?? fallback}';
+      if (value.contains(RegExp(r'[\r\n]'))) {
+        throw BuildError('$key must be one line.');
+      }
+      return value;
+    }
+
+    final renderer = settings['renderer'] ?? 'gpu';
+    if (renderer != 'gpu' && renderer != 'software') {
+      throw BuildError('renderer must be gpu or software.');
+    }
     return ProjectConfig(
       id: id,
-      title: '${settings['title'] ?? name}',
+      title: line('title', name),
       version: version,
-      vendor: '${settings['vendor'] ?? 'Unknown'}',
+      vendor: line('vendor', 'Unknown'),
       packageName: name,
       icon: image('icon'),
       splashIcon: image('splash_icon'),
       requiredMemory: memory,
       skipNative: {for (final name in skip) '$name'},
+      softwareRenderer: renderer == 'software',
     );
   }
 

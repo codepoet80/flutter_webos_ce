@@ -121,7 +121,9 @@ class Cache {
   Future<void> _download(HttpClient client, Download d) async {
     final file = _file(d);
     file.parent.createSync(recursive: true);
-    final part = File('${file.path}.part');
+    // A folder of its own, so that two builds at once don't collide.
+    final partFolder = file.parent.createTempSync('part-');
+    final part = File(p.join(partFolder.path, d.name));
     try {
       final response = await (await client.getUrl(d.url)).close();
       if (response.statusCode != 200) {
@@ -139,7 +141,7 @@ class Cache {
     } on IOException catch (e) {
       throw BuildError('Could not download ${d.url}: $e');
     } finally {
-      if (part.existsSync()) part.deleteSync();
+      partFolder.deleteSync(recursive: true);
     }
   }
 }

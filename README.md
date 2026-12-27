@@ -30,6 +30,7 @@ Settings are optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
     splash_icon: assets/icon192.png  # 192x192, shown while starting; default: the icon
     required_memory: 192        # megabytes
     skip_native: [some_package] # build scripts not to run
+    renderer: software          # if the GPU freezes the app; the default is gpu
 
 ## Install on a device
 

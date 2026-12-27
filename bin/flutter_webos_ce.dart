@@ -12,13 +12,21 @@ Future<void> main(List<String> arguments) async {
       help: 'Download what is missing without asking.',
     )
     ..addOption('output', abbr: 'o', help: 'Where to write the .ipk.');
-  final parser = ArgParser()..addCommand('build', buildOptions);
+  final parser = ArgParser()
+    ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.')
+    ..addCommand('build', buildOptions);
+  final usage =
+      'Usage: flutter_webos_ce build [--yes] [-o <dir>]\n'
+      'Run it in a Flutter project.\n\n${buildOptions.usage}';
   try {
-    final command = parser.parse(arguments).command;
+    final parsed = parser.parse(arguments);
+    final command = parsed.command;
+    if (parsed.flag('help')) {
+      stdout.writeln(usage);
+      return;
+    }
     if (command == null) {
-      stderr.writeln(
-        'Usage: flutter_webos_ce build [--yes] [-o <dir>]\n${buildOptions.usage}',
-      );
+      stderr.writeln(usage);
       exitCode = 64;
       return;
     }
@@ -27,6 +35,7 @@ Future<void> main(List<String> arguments) async {
       project,
       output: Directory(command.option('output') ?? 'build/webos'),
       assumeYes: command.flag('yes'),
+      progress: (step) => stdout.writeln('$step...'),
     );
     stdout.writeln('Built ${ipk.path}');
   } on FormatException catch (e) {
