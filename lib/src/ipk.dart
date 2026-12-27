@@ -83,30 +83,54 @@ Uint8List buildIpk({
   }
   if (config.accounts) {
     final folder = 'usr/palm/accounts/${config.id}';
-    // Accounts draws these at their own size: 32 and 48 pixels.
-    final sizes = <String, String>{};
-    for (final size in const [32, 48]) {
-      final own = 'account-$size.png';
-      final name = appFiles.containsKey(own) ? own : 'icon.png';
-      if (appFiles[name] case final picture?) {
-        data['$folder/$name'] = picture;
-        sizes['loc_${size}x$size'] = name;
+    // One file for the plain type and one for each kind of account.
+    final kinds = [
+      (suffix: '', name: config.title, pictures: 'account'),
+      for (final type in config.accountTypes)
+        (
+          suffix: '.${type.key}',
+          name: type.name,
+          pictures: 'account-${type.key}',
+        ),
+    ];
+    for (final (:suffix, :name, :pictures) in kinds) {
+      // Accounts draws these at their own size: 32 and 48 pixels.
+      final sizes = <String, String>{};
+      for (final size in const [32, 48]) {
+        final picture = [
+          '$pictures-$size.png',
+          'account-$size.png',
+          'icon.png',
+        ].where(appFiles.containsKey).firstOrNull;
+        if (picture != null) {
+          data['$folder/$picture'] = appFiles[picture]!;
+          sizes['loc_${size}x$size'] = picture;
+        }
       }
+      data['$folder/${config.id}$suffix.json'] = text(
+        jsonEncode({
+          'templateId': '${config.id}.account$suffix',
+          'loc_name': name,
+          if (sizes.isNotEmpty) 'icon': sizes,
+          'validator': {
+            'customUI': {'appId': helper, 'name': 'account.html'},
+          },
+          // Accounts lists these by name under "Use account with". Nothing
+          // is synced, so there is nothing to turn off.
+          'capabilityProviders': [
+            {
+              'capability': config.title,
+              'id': '${config.id}.use',
+              'alwaysOn': true,
+            },
+          ],
+          if (config.accountCategory case final category?)
+            'capabilities': [category],
+          'readPermissions': [config.id],
+          'writePermissions': [config.id],
+        }),
+      );
     }
-    data['$folder/${config.id}.json'] = text(
-      jsonEncode({
-        'templateId': '${config.id}.account',
-        'loc_name': config.title,
-        if (sizes.isNotEmpty) 'icon': sizes,
-        'validator': {
-          'customUI': {'appId': helper, 'name': 'account.html'},
-        },
-        // Nothing is synced.
-        'capabilityProviders': <Object>[],
-        'readPermissions': [config.id],
-        'writePermissions': [config.id],
-      }),
-    );
   }
   final installed = data.values.fold(0, (sum, f) => sum + f.bytes.length);
   final control = text(

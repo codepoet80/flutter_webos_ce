@@ -165,6 +165,12 @@ Future<File> _package(
   if (config.splashIcon case final splash?) add('splashicon.png', splash);
   if (config.accountIconSmall case final icon?) add('account-32.png', icon);
   if (config.accountIcon case final icon?) add('account-48.png', icon);
+  for (final type in config.accountTypes) {
+    if (type.iconSmall case final icon?) {
+      add('account-${type.key}-32.png', icon);
+    }
+    if (type.icon case final icon?) add('account-${type.key}-48.png', icon);
+  }
   files['NOTICES.txt'] = PackageFile(
     utf8.encode(await _noticesWithLicenses(cacheRoot)),
   );

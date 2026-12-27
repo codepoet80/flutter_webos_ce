@@ -130,6 +130,58 @@ void main() {
     );
   });
 
+  test('each kind of account has a type of its own', () {
+    final config = ProjectConfig(
+      id: 'com.example.app',
+      title: 'My App',
+      version: '1.0.0',
+      vendor: 'Me',
+      packageName: 'app',
+      accounts: true,
+      accountCategory: 'Music',
+      accountTypes: [
+        const AccountType(key: 'plex', name: 'Plex'),
+        const AccountType(key: 'share', name: 'A share'),
+      ],
+    );
+    final data = untar(
+      arMembers(
+        buildIpk(
+          config: config,
+          appFiles: {
+            'icon.png': PackageFile(Uint8List.fromList([1])),
+            'account-plex-48.png': PackageFile(Uint8List.fromList([2])),
+          },
+        ),
+      )['data.tar.gz']!,
+    );
+    const folder = './usr/palm/accounts/com.example.app';
+    Map<String, Object?> read(String file) =>
+        jsonDecode(utf8.decode(data.findFile('$folder/$file')!.readBytes()!))
+            as Map<String, Object?>;
+
+    final plex = read('com.example.app.plex.json');
+    expect(plex['templateId'], 'com.example.app.account.plex');
+    expect(plex['loc_name'], 'Plex');
+    // Accounts lists it under this heading, with this line below its name.
+    expect(plex['capabilities'], ['Music']);
+    expect(plex['icon'], {
+      'loc_32x32': 'icon.png',
+      'loc_48x48': 'account-plex-48.png',
+    });
+    expect(data.findFile('$folder/account-plex-48.png')!.readBytes(), [2]);
+    // One with no pictures of its own has the app's.
+    expect(read('com.example.app.share.json')['icon'], {
+      'loc_32x32': 'icon.png',
+      'loc_48x48': 'icon.png',
+    });
+    // The type without a kind stays, for what has none.
+    expect(
+      read('com.example.app.json')['templateId'],
+      'com.example.app.account',
+    );
+  });
+
   test('accounts add a type that only the app may write', () {
     ProjectConfig config({required bool accounts}) => ProjectConfig(
       id: 'com.example.app',
@@ -162,7 +214,11 @@ void main() {
             as Map;
     expect(type['templateId'], 'com.example.app.account');
     expect(type['loc_name'], 'My App');
-    expect(type['capabilityProviders'], isEmpty);
+    // The app is what an account is used with.
+    expect(type['capabilityProviders'], [
+      {'capability': 'My App', 'id': 'com.example.app.use', 'alwaysOn': true},
+    ]);
+    expect(type.containsKey('capabilities'), isFalse);
     // A page of the app's own stands where the sign-in form would.
     expect(type['validator'], {
       'customUI': {'appId': 'com.example.app.notify', 'name': 'account.html'},

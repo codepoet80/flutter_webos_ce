@@ -5,6 +5,24 @@ import 'package:yaml/yaml.dart';
 
 import 'errors.dart';
 
+/// A kind of account with a name and pictures of its own, such as one for
+/// each service an app signs in to.
+class AccountType {
+  const AccountType({
+    required this.key,
+    required this.name,
+    this.iconSmall,
+    this.icon,
+  });
+
+  /// Ends the type's templateId, `<id>.account.<key>`.
+  final String key;
+  final String name;
+
+  /// 32 and 48 pixels square.
+  final File? iconSmall, icon;
+}
+
 /// What a package is called, from pubspec.yaml and flutter_webos_ce.yaml.
 class ProjectConfig {
   ProjectConfig({
@@ -23,6 +41,8 @@ class ProjectConfig {
     this.accounts = false,
     this.accountIconSmall,
     this.accountIcon,
+    this.accountCategory,
+    this.accountTypes = const [],
   });
 
   final String id, title, version, vendor, packageName;
@@ -48,6 +68,13 @@ class ProjectConfig {
   /// The account type's pictures, 32 and 48 pixels square. Without them the
   /// app's icon is used, which Accounts does not scale.
   final File? accountIconSmall, accountIcon;
+
+  /// The capability webOS's Accounts app groups the account types under, and
+  /// writes below their names, such as `Music`.
+  final String? accountCategory;
+
+  /// Kinds of account beside the plain one, `<id>.account`.
+  final List<AccountType> accountTypes;
 
   /// Packages whose build scripts are not run.
   final Set<String> skipNative;
@@ -120,6 +147,25 @@ class ProjectConfig {
     if (accounts is! bool) {
       throw BuildError('accounts must be true or false.');
     }
+    final types = settings['account_types'] ?? const <Object?, Object?>{};
+    if (types is! Map ||
+        types.entries.any(
+          (e) =>
+              !RegExp(r'^[a-z0-9_]+$').hasMatch('${e.key}') || e.value is! Map,
+        )) {
+      throw BuildError(
+        'account_types maps a key of letters and digits to name, icon_small '
+        'and icon.',
+      );
+    }
+    File? picture(Map<Object?, Object?> of, String key) {
+      final path = of[key];
+      if (path == null) return null;
+      final file = File(p.join(project.path, '$path'));
+      if (!file.existsSync()) throw BuildError('No file at ${file.path}.');
+      return file;
+    }
+
     return ProjectConfig(
       id: id,
       title: line('title', name),
@@ -136,6 +182,18 @@ class ProjectConfig {
       accounts: accounts,
       accountIconSmall: image('account_icon_small'),
       accountIcon: image('account_icon'),
+      accountCategory: settings['account_category'] == null
+          ? null
+          : line('account_category', ''),
+      accountTypes: [
+        for (final MapEntry(:key, :value) in types.entries)
+          AccountType(
+            key: '$key',
+            name: '${(value as Map)['name'] ?? key}',
+            iconSmall: picture(value, 'icon_small'),
+            icon: picture(value, 'icon'),
+          ),
+      ],
     );
   }
 

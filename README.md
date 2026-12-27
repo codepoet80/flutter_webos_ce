@@ -82,6 +82,12 @@ notifications: true              # the app can post webOS banners
 accounts: true                   # an account type, to list sign-ins in Accounts
 account_icon_small: webos/account-32.png   # 32 pixels square
 account_icon: webos/account-48.png         # 48 pixels square
+account_category: Music          # the Accounts heading the types go under
+account_types:                   # <id>.account.<key>, beside <id>.account
+  plex:
+    name: Plex
+    icon_small: webos/plex-32.png
+    icon: webos/plex-48.png
 ```
 
 ## Writing your app for webOS
