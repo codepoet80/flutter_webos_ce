@@ -7,7 +7,7 @@
 #define PERIOD_BYTES 4096  // 1024 frames of 16-bit stereo.
 
 static ring_t ring;
-static int sound = -1, asked;
+static int sound = -1, asked, playing;
 
 static void fill(void *data, uint8_t *stream, int length) { ring_read(&ring, stream, length); }
 
@@ -28,8 +28,7 @@ void audio_start(int socket) {
     return;
   }
   ring.written = ring.read = 0;
-  sound = socket, asked = 0;
-  SDL_PauseAudio(0);
+  sound = socket, asked = playing = 0;  // Plays once there is enough for a burst.
   say("launcher: sound opened");
 }
 
@@ -49,4 +48,5 @@ void audio_receive(void) {
   }
   ring_write(&ring, period, sizeof period);
   asked = 0;
+  if (!playing && ring_room(&ring) < PERIOD_BYTES) playing = 1, SDL_PauseAudio(0);
 }
