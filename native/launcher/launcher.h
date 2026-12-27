@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-extern int width, height, lunacy;
+extern int width, height, lunacy, dpi;
 extern char app_id[128], log_path[256];
 
 // log.c

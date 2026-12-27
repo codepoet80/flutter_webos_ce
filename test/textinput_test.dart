@@ -197,4 +197,32 @@ int main(void) {
       ['keyboard 0'],
     );
   });
+
+  test(
+    'the keyboard is taken to be 50 mm tall, at most half the screen',
+    () async {
+      final work = Directory.systemTemp.createTempSync('keyboard');
+      addTearDown(() => work.deleteSync(recursive: true));
+      File('${work.path}/test.c').writeAsStringSync(r"""
+#include <stdio.h>
+#include "textinput.h"
+int main(void) {
+  // A TouchPad, the same upright, a denser screen, a small one, and no density.
+  printf("%d %d %d %d %d\n", keyboard_height(768, 132), keyboard_height(1024, 132),
+         keyboard_height(800, 200), keyboard_height(400, 260), keyboard_height(768, 0));
+  return 0;
+}
+""");
+      final compiled = await Process.run('cc', [
+        '-Inative/host',
+        '${work.path}/test.c',
+        'native/host/textinput.c',
+        '-o',
+        '${work.path}/test',
+      ]);
+      expect(compiled.exitCode, 0, reason: '${compiled.stderr}');
+      final ran = await Process.run('${work.path}/test', []);
+      expect(ran.stdout, '259 259 393 200 259\n');
+    },
+  );
 }

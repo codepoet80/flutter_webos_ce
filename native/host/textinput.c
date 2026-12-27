@@ -279,3 +279,8 @@ void textinput_key(int sym, int unicode, textinput_send send) {
   }
   report(send);
 }
+
+int keyboard_height(int height, int dpi) {
+  int tall = (dpi > 0 ? dpi : 132 /* a TouchPad */) * 500 / 254;
+  return tall < height / 2 ? tall : height / 2;
+}

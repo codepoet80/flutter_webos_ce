@@ -15,7 +15,7 @@
 #include "bus.h"
 #include "launcher.h"
 
-int lunacy;
+int lunacy, dpi;
 char media[256] = "/media/internal";
 char app_id[128] = "flutter-app", log_path[256];
 
@@ -103,6 +103,10 @@ int main(int argc, char **argv) {
   if (pdl) {
     int (*init)(unsigned) = (int (*)(unsigned))dlsym(pdl, "PDL_Init");
     if (init) init(0);
+    struct { int width, height, x_dpi, y_dpi; double aspect; } screen = {0};
+    int (*metrics)(void *) = (int (*)(void *))dlsym(pdl, "PDL_GetScreenMetrics");
+    if (metrics && !metrics(&screen)) dpi = screen.y_dpi;
+    say("launcher: %d dots an inch", dpi);
   }
   if (screen_open()) return 1;
 

@@ -86,6 +86,10 @@ Text fields open the device's keyboard, and the back gesture goes back a page. T
 covers the bottom of the app, which is not told how much. Copy and paste, and words composed by
 an input method, do not work.
 
+While the keyboard is wanted, the bottom of the screen is reported as covered
+(`MediaQuery.viewInsets`). webOS gives a PDK app no height, so it is worked out from
+the screen's density (`PDL_GetScreenMetrics`): 50 mm, at most half the screen.
+
 ## Sound
 
 A library that looks for JACK, as miniaudio does (flutter_soloud uses it), finds a stand-in

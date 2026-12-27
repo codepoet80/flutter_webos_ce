@@ -13,6 +13,7 @@
 #include "textinput.h"
 
 int width = 1024, height = 768;
+static int dpi;
 static int sock = -1, wake[2];
 static FlutterEngine engine;
 static pthread_t main_thread;
@@ -75,13 +76,22 @@ static void to_framework(const char *channel, const char *message, size_t length
 
 static void to_text_field(const char *message, size_t length) { to_framework("flutter/textinput", message, length); }
 
+// The screen's size, and how much of its bottom the keyboard covers.
+static void send_metrics(int keyboard) {
+  FlutterWindowMetricsEvent metrics = {
+      .struct_size = sizeof metrics, .width = width, .height = height,
+      .pixel_ratio = (width < height ? width : height) <= 480 ? (width < height ? width : height) / 360.0 : 1,
+      .physical_view_inset_bottom = keyboard ? keyboard_height(height, dpi) : 0};
+  FlutterEngineSendWindowMetricsEvent(engine, &metrics);
+}
+
 // What the framework asks of the system. Text input is answered; anything else
 // gets the empty reply that says there is nothing here.
 static void platform_message(const FlutterPlatformMessage *m, void *data) {
   const char *reply = NULL;
   if (!strcmp(m->channel, "flutter/textinput")) {
     int keyboard = textinput_receive((const char *)m->message, m->message_size);
-    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0);
+    if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0), send_metrics(keyboard);
     reply = "[null]";
   } else if (!strcmp(m->channel, "flutter_webos/bus") && m->message_size <= 4096) {
     send_message(101 /* bus */, 0, m->message, m->message_size);
@@ -129,6 +139,7 @@ int main(void) {
   setvbuf(stderr, NULL, _IONBF, 0);
   if (getenv("FLUTTER_WEBOS_SCREEN_W")) width = atoi(getenv("FLUTTER_WEBOS_SCREEN_W"));
   if (getenv("FLUTTER_WEBOS_SCREEN_H")) height = atoi(getenv("FLUTTER_WEBOS_SCREEN_H"));
+  if (getenv("FLUTTER_WEBOS_DPI")) dpi = atoi(getenv("FLUTTER_WEBOS_DPI"));
   if ((sock = connect_launcher("V")) < 0) return puts("host: not started by the launcher"), 1;
   FlutterRendererConfig renderer = {0};
   if (renderer_start(&renderer)) return 1;
@@ -148,10 +159,7 @@ int main(void) {
   int result = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
   printf("host: engine run %d\n", result);
   if (result) return 1;
-  FlutterWindowMetricsEvent metrics = {
-      .struct_size = sizeof metrics, .width = width, .height = height,
-      .pixel_ratio = (width < height ? width : height) <= 480 ? (width < height ? width : height) / 360.0 : 1};
-  FlutterEngineSendWindowMetricsEvent(engine, &metrics);
+  send_metrics(0);
 
 
   for (;;) {
