@@ -11,11 +11,12 @@ import 'downloads.dart';
 import 'elf.dart';
 import 'engines.dart';
 import 'errors.dart';
+import 'fonts.dart';
 import 'ndk.dart';
 import 'sysroot.dart';
 
 /// Bump when the commands below change, so that cached runtimes are rebuilt.
-const _recipe = 19;
+const _recipe = 20;
 
 const _glibc = {
   'ld-2.19.so': ['ld', 'ld-linux-armhf.so.3'],
@@ -91,7 +92,7 @@ Future<Directory> buildRuntime({
       (throw BuildError('The engine download holds no libflutter_engine.so.'));
   File(
     out('lib/libflutter_engine.so'),
-  ).writeAsBytesSync(reorderRelPlt(library.readBytes()!));
+  ).writeAsBytesSync(useAppSystemFonts(reorderRelPlt(library.readBytes()!)));
   for (final MapEntry(:key, :value) in _glibc.entries) {
     for (final name in value) {
       File(

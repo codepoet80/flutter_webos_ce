@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_webos_ce/src/errors.dart';
 import 'package:flutter_webos_ce/src/fonts.dart';
 import 'package:flutter_webos_ce/src/ipk.dart';
 import 'package:test/test.dart';
@@ -65,7 +66,36 @@ void main() {
     final files = appWith(['Roboto', 'Arial']);
     final before = files.values.single.bytes;
     addFallbackFont(files, fonts);
-    expect(files.keys, ['flutter_assets/FontManifest.json']);
-    expect(files.values.single.bytes, before);
+    expect(files['flutter_assets/FontManifest.json']!.bytes, before);
+    expect(files.keys.where((k) => k.startsWith('flutter_assets/')), [
+      'flutter_assets/FontManifest.json',
+    ]);
+  });
+
+  // Text that names no family only finds the engine's system fonts.
+  test("Roboto is among the system fonts, whatever the app bundles", () {
+    final files = appWith(['Roboto', 'Arial']);
+    addFallbackFont(files, fonts);
+    expect(files.keys.where((k) => k.startsWith('sysfonts/')), [
+      'sysfonts/Roboto-Regular.ttf',
+      'sysfonts/Roboto-Italic.ttf',
+      'sysfonts/Roboto-Medium.ttf',
+      'sysfonts/Roboto-Bold.ttf',
+    ]);
+  });
+
+  test('the engine is told to look for system fonts in the app', () {
+    final engine = latin1.encode('a\x00/usr/share/fonts/\x00b');
+    expect(
+      latin1.decode(useAppSystemFonts(engine)),
+      'a\x00sysfonts/\x00\x00\x00\x00\x00\x00\x00\x00\x00b',
+    );
+  });
+
+  test('an engine without the system font folder is reported', () {
+    expect(
+      () => useAppSystemFonts(latin1.encode('another engine')),
+      throwsA(isA<BuildError>()),
+    );
   });
 }

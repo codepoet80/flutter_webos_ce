@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import 'errors.dart';
 import 'ipk.dart';
 
 const _manifest = 'flutter_assets/FontManifest.json';
@@ -13,6 +14,27 @@ const _faces = [
   ('Medium', {'weight': 500}),
   ('Bold', {'weight': 700}),
 ];
+
+/// Where the engine looks for system fonts, and where in the app's folder it is
+/// told to look instead. Text that names no font family is drawn from these
+/// alone, and webOS's own are not ones the engine picks, if it has any at all.
+const _engineFonts = '/usr/share/fonts/';
+const _appFonts = 'sysfonts/';
+
+/// Returns [engine], the engine's library, changed to read its system fonts from
+/// the app.
+Uint8List useAppSystemFonts(Uint8List engine) {
+  final from = latin1.encode('$_engineFonts\x00');
+  final at = latin1.decode(engine).indexOf(latin1.decode(from));
+  if (at < 0) {
+    throw BuildError(
+      'This Flutter engine does not look for fonts in $_engineFonts, so text '
+      'that names no font would not show.',
+    );
+  }
+  final to = Uint8List(from.length)..setAll(0, latin1.encode(_appFonts));
+  return Uint8List.fromList(engine)..setAll(at, to);
+}
 
 /// Adds Roboto to a package whose app does not bundle it, and again as Arial.
 /// webOS has no system fonts the engine can find: without these, text does not
@@ -24,6 +46,12 @@ void addFallbackFont(Map<String, PackageFile> files, Directory materialFonts) {
       : jsonDecode(utf8.decode(manifest.bytes)) as List<Object?>;
   final present = {for (final f in families) (f as Map)['family']};
   final missing = ['Roboto', 'Arial'].where((n) => !present.contains(n));
+  for (final (face, _) in _faces) {
+    final name = 'Roboto-$face.ttf';
+    files['$_appFonts$name'] = PackageFile(
+      File(p.join(materialFonts.path, name)).readAsBytesSync(),
+    );
+  }
   if (missing.isEmpty) return;
   final fonts = <Map<String, Object>>[];
   for (final (face, style) in _faces) {

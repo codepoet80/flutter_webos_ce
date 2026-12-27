@@ -71,3 +71,7 @@ plays through the device's SDL at 44.1 kHz. Recording is not supported.
 webOS has no system fonts the engine can find, so the package gets the Flutter SDK's Roboto, under
 its own name and as Arial, unless the app bundles those. Text asking for a font the app does not
 have is drawn in Arial's stand-in.
+
+Text that names no font at all, as the labels of Flutter's desktop menus do, is drawn from the
+system fonts only. The build changes the engine to look for those in the app's `sysfonts/` folder,
+where the package puts Roboto, so fonts installed on the device are not used.
