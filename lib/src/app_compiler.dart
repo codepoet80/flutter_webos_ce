@@ -9,14 +9,16 @@ import 'flutter_sdk.dart';
 
 class CompiledApp {
   CompiledApp({
-    required this.aot,
+    this.aot,
     required this.assets,
     required this.icudtl,
     required this.fonts,
     required this.nativePlugins,
   });
 
-  final File aot;
+  /// The Dart code compiled for ARM. A debug build has none: its assets hold
+  /// the code for the engine to compile.
+  final File? aot;
   final Directory assets;
   final File icudtl;
 
@@ -74,6 +76,7 @@ Future<CompiledApp> compileApp(
   FlutterSdk sdk,
   Directory project, {
   required bool Function(List<Download>) confirm,
+  bool debug = false,
 }) async {
   final root = p.absolute(project.path);
   final pubspec = File(p.join(root, 'pubspec.yaml')).readAsStringSync();
@@ -86,7 +89,7 @@ Future<CompiledApp> compileApp(
   await _run(p.join(sdk.root.path, 'bin', 'flutter'), [
     'build',
     'bundle',
-    '--release',
+    debug ? '--debug' : '--release',
   ], folder: root);
 
   final cache = p.join(sdk.root.path, 'bin', 'cache');
@@ -94,15 +97,16 @@ Future<CompiledApp> compileApp(
   final work = Directory(p.join(root, 'build', 'webos', 'intermediates'))
     ..createSync(recursive: true);
   final dill = p.join(work.path, 'app.dill');
-  final aot = File(p.join(work.path, 'app.so'));
   await _run(p.join(dart, 'bin', 'dartaotruntime'), [
     p.join(dart, 'bin', 'snapshots', 'frontend_server_aot.dart.snapshot'),
     '--sdk-root',
-    '${p.join(cache, 'artifacts', 'engine', 'common', 'flutter_patched_sdk_product')}/',
+    '${p.join(cache, 'artifacts', 'engine', 'common', debug ? 'flutter_patched_sdk' : 'flutter_patched_sdk_product')}/',
     '--target=flutter',
-    '--aot',
-    '--tfa',
-    '-Ddart.vm.product=true',
+    // As `flutter attach` compiles what it reloads: the two have to match.
+    if (debug) ...['--track-widget-creation', '--enable-asserts'],
+    if (!debug) ...['--aot', '--tfa'],
+    '-Ddart.vm.profile=false',
+    '-Ddart.vm.product=${!debug}',
     // What `bool.fromEnvironment('FLUTTER_WEBOS')` reads in the app.
     '-DFLUTTER_WEBOS=true',
     '--packages',
@@ -112,18 +116,25 @@ Future<CompiledApp> compileApp(
     ...registrantArguments(project),
     'package:$name/main.dart',
   ], folder: root);
-  final home = Platform.environment['HOME'] ?? '.';
-  final compiler = await genSnapshot(sdk, work, home: home, confirm: confirm);
-  await _run(compiler.path, [
-    '--snapshot_kind=app-aot-elf',
-    '--elf=${aot.path}',
-    dill,
-  ]);
+  final assets = Directory(p.join(root, 'build', 'flutter_assets'));
+  File? aot;
+  if (debug) {
+    File(dill).copySync(p.join(assets.path, 'kernel_blob.bin'));
+  } else {
+    aot = File(p.join(work.path, 'app.so'));
+    final home = Platform.environment['HOME'] ?? '.';
+    final compiler = await genSnapshot(sdk, work, home: home, confirm: confirm);
+    await _run(compiler.path, [
+      '--snapshot_kind=app-aot-elf',
+      '--elf=${aot.path}',
+      dill,
+    ]);
+  }
 
   final host = Platform.isMacOS ? 'darwin-x64' : 'linux-x64';
   return CompiledApp(
     aot: aot,
-    assets: Directory(p.join(root, 'build', 'flutter_assets')),
+    assets: assets,
     icudtl: File(p.join(cache, 'artifacts', 'engine', host, 'icudtl.dat')),
     fonts: Directory(p.join(cache, 'artifacts', 'material_fonts')),
     nativePlugins: nativePluginsOf(project),

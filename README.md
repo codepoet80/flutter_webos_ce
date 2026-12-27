@@ -47,6 +47,19 @@ engine's is looked up on GitHub) and kept in
       tool/lunacy.sh launch <app id>
       tool/lunacy.sh stop <app id>
 
+## Hot reload
+
+    flutter_webos_ce run
+
+This builds a debug package, installs and starts it in Lunacy on a connected phone, and hands over
+to `flutter attach`: `r` reloads, `R` restarts, `q` quits, and DevTools works as it usually does.
+`-d <serial>` picks among several phones. The package is written to `build/webos/debug/`.
+
+It is Lunacy only, for now: a TouchPad and LuneOS take release packages. A debug build is bigger
+and much slower than a release one, and stays installed until you install a `build` over it. Its
+VM service listens on the phone itself, behind a random code that is written to the app's log.
+The command is `flutter_webos_ce run`; `flutter run` does not know about webOS.
+
 ## Settings
 
 All optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
@@ -89,9 +102,8 @@ about them.
 
 ## Not supported
 
-`flutter run` and hot reload, CMake plugins, plugins that need a
-platform side, audio recording, sharing the
-clipboard with other apps, and input methods that compose words. Plugins
+Hot reload outside Lunacy, CMake plugins, plugins that need a platform side, audio recording,
+sharing the clipboard with other apps, and input methods that compose words. Plugins
 written in Dart are compiled in, but each needs trying on a device.
 
 Of the fonts installed on the device only Arial is used, as the stand-in for fonts the app does not

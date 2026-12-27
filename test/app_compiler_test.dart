@@ -100,7 +100,7 @@ void main() => print(
         confirm: (_) => false,
       );
       expect(
-        latin1.decode(app.aot.readAsBytesSync()),
+        latin1.decode(app.aot!.readAsBytesSync()),
         contains('built-for-webos'),
       );
     },
@@ -138,7 +138,7 @@ void main() async {
         confirm: (_) => false,
       );
       expect(
-        latin1.decode(app.aot.readAsBytesSync()),
+        latin1.decode(app.aot!.readAsBytesSync()),
         contains('PathProviderLinux'),
       );
     },
@@ -164,7 +164,7 @@ void main() async {
         Directory(project),
         confirm: (_) => false,
       );
-      final header = app.aot.readAsBytesSync().sublist(0, 20);
+      final header = app.aot!.readAsBytesSync().sublist(0, 20);
       expect(header.sublist(0, 4), [0x7f, 0x45, 0x4c, 0x46]);
       expect([header[4], header[18]], [1, 40], reason: '32-bit ARM');
       expect(File('${app.assets.path}/AssetManifest.bin').existsSync(), isTrue);

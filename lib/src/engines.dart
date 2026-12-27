@@ -7,12 +7,18 @@ import 'flutter_sdk.dart';
 
 const bugReportUrl = 'https://github.com/hanskokx/flutter_webos_ce/issues';
 
-const _engineFile = 'engine-armv7-generic-release.tar.xz';
-
 /// The ARM engine for Flutter's engine [revision]: the pinned one, or else the
 /// one published for it, with the checksum GitHub gives for that file.
-Future<Download> engineFor(String revision, {Uri? api}) async {
-  if (revision == engineRevision) return engineDownload;
+Future<Download> engineFor(
+  String revision, {
+  bool debug = false,
+  Uri? api,
+}) async {
+  if (revision == engineRevision) {
+    return debug ? engineDebugDownload : engineDownload;
+  }
+  final engineFile =
+      'engine-armv7-generic-${debug ? 'debug' : 'release'}.tar.xz';
   api ??= Uri.parse('https://api.github.com/repos/ardera/flutter-ci');
   final url = Uri.parse('$api/releases/tags/engine%2F$revision');
   final client = HttpClient()..userAgent = 'flutter_webos_ce';
@@ -31,9 +37,9 @@ Future<Download> engineFor(String revision, {Uri? api}) async {
     final release = jsonDecode(body) as Map<String, Object?>;
     for (final asset in (release['assets']! as List<Object?>)) {
       if (asset case {
-        'name': _engineFile,
+        'name': final String name,
         'browser_download_url': final String download,
-      }) {
+      } when name == engineFile) {
         final digest = asset['digest'];
         if (digest is! String || !digest.startsWith('sha256:')) {
           throw BuildError(
@@ -42,13 +48,13 @@ Future<Download> engineFor(String revision, {Uri? api}) async {
           );
         }
         return Download(
-          name: 'engine.tar.xz',
+          name: debug ? 'engine-debug.tar.xz' : 'engine.tar.xz',
           url: Uri.parse(download),
           sha256: digest.substring('sha256:'.length),
         );
       }
     }
-    throw BuildError('The release for engine $revision has no $_engineFile.');
+    throw BuildError('The release for engine $revision has no $engineFile.');
   } on IOException catch (e) {
     throw BuildError('Could not look up the engine at $url: $e');
   } finally {

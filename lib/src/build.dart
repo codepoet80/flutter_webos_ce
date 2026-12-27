@@ -30,11 +30,13 @@ its own license:
 - Roboto, unless the app bundles its own: Apache 2.0, the license text below.
 ''';
 
-/// Builds [project] into an `.ipk` in [output].
+/// Builds [project] into an `.ipk` in [output]. A [debug] package runs the Dart
+/// code as it is, so that `flutter attach` can hot reload it.
 Future<File> build(
   Directory project, {
   required Directory output,
   required bool assumeYes,
+  bool debug = false,
   void Function(String step)? progress,
 }) async {
   progress ??= (_) {};
@@ -54,7 +56,8 @@ Future<File> build(
   }
   return reportingFailures(
     sdk,
-    () => _package(project, output, config, ndk, sdk, confirm, progress!),
+    () =>
+        _package(project, output, config, ndk, sdk, confirm, progress!, debug),
   );
 }
 
@@ -66,9 +69,10 @@ Future<File> _package(
   FlutterSdk sdk,
   bool Function(List<Download>) confirm,
   void Function(String step) progress,
+  bool debug,
 ) async {
   progress('Compiling the app');
-  final app = await compileApp(sdk, project, confirm: confirm);
+  final app = await compileApp(sdk, project, confirm: confirm, debug: debug);
   if (app.nativePlugins.isNotEmpty) {
     stderr.writeln(
       'Warning: these plugins have native code and will not work on webOS yet: '
@@ -117,7 +121,14 @@ Future<File> _package(
     ),
   );
   progress('Packaging');
-  add('app.so', app.aot);
+  if (app.aot case final aot?) {
+    add('app.so', aot);
+  } else {
+    files['lib/libflutter_engine.so'] = PackageFile(
+      await debugEngine(downloads, sdk.engineRevision),
+      executable: true,
+    );
+  }
   // The launcher starts the software program when this file is there.
   if (config.softwareRenderer) files['software'] = PackageFile(Uint8List(0));
   add('icudtl.dat', app.icudtl);

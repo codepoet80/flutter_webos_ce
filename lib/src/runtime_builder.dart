@@ -49,6 +49,24 @@ String _key(Directory native) {
   return '${sha256.convert(all.takeBytes())}'.substring(0, 12);
 }
 
+/// The engine in [archive], made ready to run on the device.
+Uint8List _engineLibrary(File archive) {
+  final engine = TarDecoder().decodeBytes(
+    XZDecoder().decodeBytes(archive.readAsBytesSync()),
+  );
+  final library =
+      engine.findFile('libflutter_engine.so') ??
+      (throw BuildError('The engine download holds no libflutter_engine.so.'));
+  return useAppSystemFonts(reorderRelPlt(library.readBytes()!));
+}
+
+/// The engine a debug package carries in place of the runtime's.
+Future<Uint8List> debugEngine(Cache cache, String engineRevision) async {
+  final download = await engineFor(engineRevision, debug: true);
+  final files = await cache.fetch([download]);
+  return _engineLibrary(files[download.name]!);
+}
+
 /// The launcher, the two Flutter programs and their libraries. They are the same
 /// for every app, so they are built once.
 Future<Directory> buildRuntime({
@@ -84,15 +102,9 @@ Future<Directory> buildRuntime({
     return (result.stdout as String).trim();
   }
 
-  final engine = TarDecoder().decodeBytes(
-    XZDecoder().decodeBytes(files[engineFile.name]!.readAsBytesSync()),
-  );
-  final library =
-      engine.findFile('libflutter_engine.so') ??
-      (throw BuildError('The engine download holds no libflutter_engine.so.'));
   File(
     out('lib/libflutter_engine.so'),
-  ).writeAsBytesSync(useAppSystemFonts(reorderRelPlt(library.readBytes()!)));
+  ).writeAsBytesSync(_engineLibrary(files[engineFile.name]!));
   for (final MapEntry(:key, :value) in _glibc.entries) {
     for (final name in value) {
       File(

@@ -195,13 +195,17 @@ int main(void) {
   FlutterCustomTaskRunners runners = {.struct_size = sizeof runners, .platform_task_runner = &platform};
   FlutterEngineAOTDataSource source = {.type = kFlutterEngineAOTDataSourceTypeElfPath, .elf_path = "app.so"};
   FlutterEngineAOTData aot = NULL;
-  if (FlutterEngineCreateAOTData(&source, &aot)) return puts("host: cannot load app.so"), 1;
+  // Without app.so the package is a debug one: the Dart VM compiles the kernel in the assets, and
+  // its service listens for `flutter attach` on any free port, behind the address it logs.
+  int debug = access("app.so", F_OK) != 0;
+  if (!debug && FlutterEngineCreateAOTData(&source, &aot)) return puts("host: cannot load app.so"), 1;
+  static const char *const switches[] = {"flutter_webos", "--vm-service-port=0", "--enable-dart-profiling"};
   static FlutterCompositor compositor;
   renderer_compositor(&compositor);
   FlutterProjectArgs args = {
       .compositor = compositor.struct_size ? &compositor : NULL,
       .struct_size = sizeof args, .assets_path = "flutter_assets", .icu_data_path = "icudtl.dat",
-      .aot_data = aot, .log_message_callback = log_message, .platform_message_callback = platform_message, .custom_task_runners = &runners};
+      .aot_data = aot, .command_line_argc = debug ? 3 : 0, .command_line_argv = switches, .log_message_callback = log_message, .platform_message_callback = platform_message, .custom_task_runners = &runners};
   int result = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
   printf("host: engine run %d\n", result);
   if (result) return 1;

@@ -25,6 +25,16 @@ final engineDownload = Download(
   sha256: '0b0f7c3d7b5288d6ec64f8bfb967e982d94023f2637104d4a75ff577754070f5',
 );
 
+/// The engine that runs Dart code as it is, with the VM service hot reload uses.
+final engineDebugDownload = Download(
+  name: 'engine-debug.tar.xz',
+  url: Uri.parse(
+    'https://github.com/ardera/flutter-ci/releases/download/engine/'
+    '$engineRevision/engine-armv7-generic-debug.tar.xz',
+  ),
+  sha256: '6f9db937e0d1ea1a8b5334b035f1010c4d72182af226128b155e4bf381e1703c',
+);
+
 /// SQLite's source as one file: the version the sqlite3 package builds.
 final sqliteDownload = Download(
   name: 'sqlite-amalgamation-3500200.zip',

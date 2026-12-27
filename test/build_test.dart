@@ -90,6 +90,24 @@ void main() {
     expect(icon.sublist(1, 4), ascii.encode('PNG'));
   }, timeout: const Timeout(Duration(minutes: 8)));
 
+  test('a debug build carries the code for the engine to compile', () async {
+    final root = Directory.systemTemp.createTempSync('build');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final project = '${root.path}/debug_app';
+    await Process.run('flutter', ['create', '--platforms', 'linux', project]);
+    final ipk = await build(
+      Directory(project),
+      output: Directory('${root.path}/out'),
+      assumeYes: true,
+      debug: true,
+    );
+    final data = dataOf(ipk);
+    const app = './usr/palm/applications/com.example.debug-app';
+    expect(data.findFile('$app/app.so'), isNull);
+    expect(data.findFile('$app/flutter_assets/kernel_blob.bin'), isNotNull);
+    expect(data.findFile('$app/lib/libflutter_engine.so'), isNotNull);
+  }, timeout: const Timeout(Duration(minutes: 8)));
+
   test("an app's native code is packaged and named to the engine", () async {
     final root = Directory.systemTemp.createTempSync('build');
     addTearDown(() => root.deleteSync(recursive: true));

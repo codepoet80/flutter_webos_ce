@@ -1,8 +1,9 @@
 #!/bin/sh
 # For testing in Lunacy on a connected phone:
-#   tool/lunacy.sh install <file.ipk> | launch <app id> | stop <app id>
+#   tool/lunacy.sh install <file.ipk> | launch <app id> | stop <app id> | log <app id> | devices
 ADB=${ADB:-adb}
 command -v "$ADB" >/dev/null || ADB=$HOME/Library/Android/sdk/platform-tools/adb
+[ "$1" = devices ] && exec "$ADB" devices
 NOVACOM="$(cd "$(dirname "$0")" && pwd)/novacom.py"
 novacom() { python3 -I "$NOVACOM" "$@"; }
 "$ADB" forward tcp:6969 localabstract:org.webosarchive.lunacy.novacomd >/dev/null || exit 1
@@ -34,5 +35,6 @@ launch)
   novacom run /usr/bin/luna-send -n 1 palm://com.palm.applicationManager/launch "{\"id\":\"$2\"}" >/dev/null
   ;;
 stop) stop "$2" ;;
-*) echo "usage: $0 install <file.ipk> | launch <app id> | stop <app id>"; exit 64 ;;
+log) novacom run /bin/cat "/media/internal/$2.log" ;;
+*) echo "usage: $0 install <file.ipk> | launch <app id> | stop <app id> | log <app id> | devices"; exit 64 ;;
 esac

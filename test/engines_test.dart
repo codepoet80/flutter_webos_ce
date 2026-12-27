@@ -26,6 +26,11 @@ void main() {
             'assets': [
               {'name': 'other', 'browser_download_url': 'http://x/o'},
               {
+                'name': 'engine-armv7-generic-debug.tar.xz',
+                'browser_download_url': 'http://x/debug',
+                'digest': 'sha256:def',
+              },
+              {
                 'name': 'engine-armv7-generic-release.tar.xz',
                 'browser_download_url': 'http://x/engine',
                 'digest': digest,
@@ -60,6 +65,21 @@ void main() {
     expect(asked, ['/repo/releases/tags/engine%2Fabc123']);
     expect(download.url, Uri.parse('http://x/engine'));
     expect(download.sha256, 'abc');
+  });
+
+  test('a debug build uses the debug engine', () async {
+    expect(
+      await engineFor(engineRevision, debug: true),
+      same(engineDebugDownload),
+    );
+    final download = await engineFor(
+      'abc123',
+      debug: true,
+      api: Uri.parse('http://127.0.0.1:${server.port}/repo'),
+    );
+    expect(download.url, Uri.parse('http://x/debug'));
+    expect(download.sha256, 'def');
+    expect(download.name, isNot(engineDownload.name));
   });
 
   test('an engine that was never published is said so', () async {
