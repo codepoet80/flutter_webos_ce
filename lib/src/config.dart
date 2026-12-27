@@ -14,11 +14,15 @@ class ProjectConfig {
     required this.vendor,
     required this.packageName,
     this.icon,
+    this.splashIcon,
     this.requiredMemory = 192,
   });
 
   final String id, title, version, vendor, packageName;
   final File? icon;
+
+  /// The larger picture shown while the app starts.
+  final File? splashIcon;
   final int requiredMemory;
 
   static final _id = RegExp(r'^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$');
@@ -49,13 +53,15 @@ class ProjectConfig {
         '"$version" is not a webOS version. Use three numbers, such as 1.0.0.',
       );
     }
-    final iconPath = settings['icon'];
-    final icon = iconPath == null
-        ? null
-        : File(p.join(project.path, '$iconPath'));
-    if (icon != null && !icon.existsSync()) {
-      throw BuildError('The icon $iconPath does not exist.');
+    File? image(String key) {
+      final path = settings[key];
+      if (path == null) return null;
+      final file = File(p.join(project.path, '$path'));
+      if (!file.existsSync())
+        throw BuildError('The icon $path does not exist.');
+      return file;
     }
+
     final memory = settings['required_memory'] ?? 192;
     if (memory is! int) {
       throw BuildError('required_memory must be a whole number.');
@@ -66,7 +72,8 @@ class ProjectConfig {
       version: version,
       vendor: '${settings['vendor'] ?? 'Unknown'}',
       packageName: name,
-      icon: icon,
+      icon: image('icon'),
+      splashIcon: image('splash_icon'),
       requiredMemory: memory,
     );
   }

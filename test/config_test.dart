@@ -25,6 +25,7 @@ void main() {
     expect(config.vendor, 'Unknown');
     expect(config.requiredMemory, 192);
     expect(config.icon, isNull);
+    expect(config.splashIcon, isNull);
   });
 
   test('yaml overrides', () {
@@ -57,6 +58,15 @@ void main() {
   test('a missing icon is named', () {
     write('pubspec.yaml', 'name: a\n');
     write('flutter_webos_ce.yaml', 'icon: nope.png\n');
+    expect(() => ProjectConfig.load(project), buildError('nope.png'));
+  });
+
+  test('a launch image is found, and a missing one named', () {
+    write('pubspec.yaml', 'name: a\n');
+    write('splash.png', 'x');
+    write('flutter_webos_ce.yaml', 'splash_icon: splash.png\n');
+    expect(ProjectConfig.load(project).splashIcon!.existsSync(), isTrue);
+    write('flutter_webos_ce.yaml', 'splash_icon: nope.png\n');
     expect(() => ProjectConfig.load(project), buildError('nope.png'));
   });
 

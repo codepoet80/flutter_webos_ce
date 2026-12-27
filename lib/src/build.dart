@@ -84,6 +84,7 @@ Future<File> build(
   files['icon.png'] = PackageFile(
     config.icon?.readAsBytesSync() ?? placeholderIcon(),
   );
+  if (config.splashIcon case final splash?) add('splashicon.png', splash);
   files['NOTICES.txt'] = PackageFile(
     utf8.encode(await _noticesWithLicenses(cacheRoot)),
   );

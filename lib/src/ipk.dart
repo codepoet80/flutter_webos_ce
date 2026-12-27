@@ -32,6 +32,8 @@ Uint8List buildIpk({
         'type': 'pdk',
         'main': 'launcher',
         'icon': 'icon.png',
+        if (appFiles.containsKey('splashicon.png'))
+          'splashicon': 'splashicon.png',
         'uiRevision': 2,
         'requiredMemory': config.requiredMemory,
       }),

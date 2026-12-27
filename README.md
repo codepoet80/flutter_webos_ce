@@ -27,6 +27,7 @@ Settings are optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
     version: 1.0.0              # default: from pubspec.yaml
     vendor: You                 # default: Unknown
     icon: assets/icon64.png     # 64x64; default: a plain square
+    splash_icon: assets/icon192.png  # 192x192, shown while starting; default: the icon
     required_memory: 192        # megabytes
 
 ## Install on a device

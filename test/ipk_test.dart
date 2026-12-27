@@ -73,6 +73,19 @@ void main() {
     expect(text, contains('Architecture: armv7\n'));
   });
 
+  test('a packaged launch image is named to the system', () {
+    Map<String, Object?> appinfo(Map<String, PackageFile> files) {
+      final ipk = buildIpk(config: config, appFiles: files);
+      final data = untar(arMembers(ipk)['data.tar.gz']!);
+      final bytes = data.findFile('$app/appinfo.json')!.readBytes()!;
+      return jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+    }
+
+    expect(appinfo({}).containsKey('splashicon'), isFalse);
+    final image = PackageFile(Uint8List(4));
+    expect(appinfo({'splashicon.png': image})['splashicon'], 'splashicon.png');
+  });
+
   test('programs are executable and nothing extra is added', () {
     final data = untar(arMembers(ipk)['data.tar.gz']!);
     expect(data.findFile('$app/launcher')!.mode & 0x1ff, 0x1ed);
