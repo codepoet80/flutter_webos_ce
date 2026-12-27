@@ -1,0 +1,145 @@
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include "launcher.h"
+
+static uint8_t *payload;
+static size_t cap;
+static int receive(int fd, uint32_t h[3]) {
+  if (io_all(fd, h, 12, 0)) return -1;
+  if (h[2] > cap && !(payload = realloc(payload, cap = h[2]))) return -1;
+  return io_all(fd, payload, h[2], 0);
+}
+
+// Copies what a child prints into the log, a line at a time.
+static struct { char line[900]; int n; } printed;
+static int hear(int fd) {
+  char data[512];
+  int got = read(fd, data, sizeof data);
+  for (int i = 0; i < got; i++) {
+    if (data[i] != '\n' && printed.n < (int)sizeof printed.line - 1) printed.line[printed.n++] = data[i];
+    else printed.line[printed.n] = 0, printed.n = 0, say("  | %s", printed.line);
+  }
+  return got;
+}
+
+static void child_setup(void) {
+  if (!lunacy) unsetenv("LD_PRELOAD"), unsetenv("LD_LIBRARY_PATH");
+  // Lunacy hands every app a framebuffer path of its own.
+  unsetenv("LUNACY_PDK_FB");
+  char name[64], size[16];
+  snprintf(name, sizeof name, "flutter_webos_ce.%d", getppid());
+  setenv("LUNACY_PDK_SOCKET", name, 1);
+  snprintf(size, sizeof size, "%d", width);
+  setenv("LUNACY_PDK_SCREEN_W", size, 1), setenv("FLUTTER_WEBOS_SCREEN_W", size, 1);
+  snprintf(size, sizeof size, "%d", height);
+  setenv("LUNACY_PDK_SCREEN_H", size, 1), setenv("FLUTTER_WEBOS_SCREEN_H", size, 1);
+}
+
+// Lunacy's preload reruns an execv through its emulator; a device runs our own loader.
+static void execute(const char *program) {
+  char *direct[] = {(char *)program, NULL};
+  char *loader[] = {"lib/ld", "--library-path", "lib", (char *)program, NULL};
+  char **run = lunacy ? direct : loader;
+  execv(run[0], run);
+  printf("cannot run %s\n", program);
+  _exit(127);
+}
+
+// The file both sides map for the software-drawn picture. Lunacy's children cannot use /tmp, so
+// the app's own folder comes first there.
+static uint8_t *framebuffer(char *path, size_t size) {
+  char temporary[200], internal[200];
+  snprintf(temporary, sizeof temporary, "/tmp/%s.fb", app_id);
+  snprintf(internal, sizeof internal, "/media/internal/.%s.fb", app_id);
+  const char *places[] = {lunacy ? "framebuffer" : temporary, lunacy ? temporary : "framebuffer", internal};
+  int fd = -1;
+  for (int i = 0; i < 3 && fd < 0; i++) {
+    fd = open(places[i], O_RDWR | O_CREAT, 0600);
+    snprintf(path, size, "%s", places[i]);
+  }
+  if (fd < 0 || ftruncate(fd, width * height * 4)) return NULL;
+  uint8_t *map = mmap(NULL, width * height * 4, PROT_READ, MAP_SHARED, fd, 0);
+  close(fd);
+  return map == MAP_FAILED ? NULL : map;
+}
+
+int program_run(int server, const char *program, int software, const char *state) {
+  say("launcher: starting %s", program);
+  char path[200] = "";
+  uint8_t *picture = NULL;
+  if (software && !(picture = framebuffer(path, sizeof path))) return say("launcher: no framebuffer"), FAILED;
+  int out[2];
+  if (pipe(out)) return FAILED;
+  pid_t child = fork();
+  if (!child) {
+    child_setup();
+    if (picture) setenv("LUNACY_PDK_FB", path, 1);
+    dup2(out[1], 1), dup2(out[1], 2), close(out[0]), close(server);
+    execute(program);
+  }
+  close(out[1]);
+  int video = -1, gl = -1, pipe_fd = out[0], status = 0, result = FAILED;
+  int before = replay_frames(), frames = 0;
+  double since = now(), first_frame = 0;
+  for (;;) {
+    struct pollfd fds[4] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}};
+    poll(fds, 4, 4);
+    uint32_t h[3];
+    if (fds[0].revents) {
+      int fd = accept(server, NULL, NULL);
+      char hello = 0;
+      io_all(fd, &hello, 1, 0);
+      if (hello == 'V') video = fd;
+      else if (hello == 'G') gl = fd;
+      else close(fd);
+    }
+    if (fds[1].revents) {
+      if (receive(video, h)) close(video), video = -1;
+      else if (h[0] == 2 /* LPDK_FRAME */ && picture) screen_show_picture(picture), frames++;
+    }
+    if (fds[2].revents) {
+      if (receive(gl, h)) close(gl), gl = -1;
+      else if (h[0] == 6 /* LPDK_GL */) {
+        size_t n;
+        const uint8_t *answers = replay_batch(payload, h[2], &n);
+        if (n) io_all(gl, (void *)answers, n, 1);
+        frames = replay_frames() - before;
+      }
+    }
+    if (fds[3].revents && hear(pipe_fd) <= 0) pipe_fd = -1;
+    if (frames && !first_frame) first_frame = now(), say("launcher: first frame after %.1f s", first_frame - since);
+    // An app that has been up this long did not take the launcher down with it.
+    if (state && first_frame && now() - first_frame > 5) unlink(state), state = NULL;
+    if (input_poll(video)) {
+      say("launcher: card closed");
+      kill(child, SIGKILL), waitpid(child, &status, 0);
+      result = CLOSED;
+      break;
+    }
+    if (waitpid(child, &status, WNOHANG) == child) {
+      while (pipe_fd >= 0 && hear(pipe_fd) > 0) {}
+      say("launcher: %s ended with status 0x%x", program, status);
+      if (!status && frames) result = QUIT;
+      break;
+    }
+    // Only the first frame is waited for: an idle app draws nothing.
+    if (!frames && now() - since > 30) {
+      say("launcher: %s drew nothing", program);
+      kill(child, SIGKILL), waitpid(child, &status, 0);
+      break;
+    }
+  }
+  close(out[0]);
+  if (video >= 0) close(video);
+  if (gl >= 0) close(gl);
+  if (picture) munmap(picture, width * height * 4);
+  return result;
+}

@@ -1,0 +1,16 @@
+// SDL 1.2's ABI, only what is used: the device has the library.
+#pragma once
+#include <stdint.h>
+typedef struct { uint32_t flags; void *format; int w, h; } SDL_Surface;
+typedef union {
+  uint8_t type;
+  struct { uint8_t type, which, button, state; uint16_t x, y; } button;
+  struct { uint8_t type, which, state; uint16_t x, y; } motion;
+  uint8_t room[128];
+} SDL_Event;
+int SDL_Init(uint32_t);
+SDL_Surface *SDL_SetVideoMode(int, int, int, uint32_t);
+int SDL_GL_SetAttribute(int, int);
+void SDL_GL_SwapBuffers(void);
+int SDL_PollEvent(SDL_Event *);
+char *SDL_GetError(void);

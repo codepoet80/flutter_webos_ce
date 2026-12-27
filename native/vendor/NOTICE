@@ -1,0 +1,7 @@
+Third-party code in this folder:
+
+- lunacy/: graphics forwarding from Lunacy by webOS Archive, Apache License 2.0 (lunacy/LICENSE),
+  https://github.com/webOSArchive/Lunacy. libglesv2.c and gles2_replay.inc are generated there.
+  launcher/replay.c is cut from the same project's gl_server.c.
+- khronos/: OpenGL ES headers, The Khronos Group, under the licenses in their headers.
+- flutter/embedder.h: The Flutter Authors, BSD 3-Clause.

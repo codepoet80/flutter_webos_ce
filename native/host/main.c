@@ -1,0 +1,150 @@
+#include <poll.h>
+#include <pthread.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+#include "host.h"
+
+int width = 1024, height = 768;
+static int sock = -1, wake[2];
+static FlutterEngine engine;
+static pthread_t main_thread;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER, sending = PTHREAD_MUTEX_INITIALIZER;
+static struct { FlutterTask task; uint64_t at; } tasks[256];
+static int task_count;
+
+static int io_all(int fd, void *p, size_t n, int writing) {
+  char *c = p;
+  while (n) {
+    ssize_t r = writing ? write(fd, c, n) : read(fd, c, n);
+    if (r <= 0) return -1;
+    c += r, n -= r;
+  }
+  return 0;
+}
+
+void send_message(uint32_t type, uint32_t a, const void *bytes, uint32_t length) {
+  uint32_t header[3] = {type, a, length};
+  pthread_mutex_lock(&sending);
+  io_all(sock, header, sizeof header, 1);
+  if (length) io_all(sock, (void *)bytes, length, 1);
+  pthread_mutex_unlock(&sending);
+}
+
+int connect_launcher(const char *hello) {
+  const char *name = getenv("LUNACY_PDK_SOCKET");
+  if (!name) return -1;
+  struct sockaddr_un addr = {.sun_family = AF_UNIX};
+  strncpy(addr.sun_path + 1, name, sizeof addr.sun_path - 2);
+  int s = socket(AF_UNIX, SOCK_STREAM, 0);
+  if (connect(s, (struct sockaddr *)&addr, offsetof(struct sockaddr_un, sun_path) + 1 + strlen(name))) return perror("connect"), -1;
+  io_all(s, (void *)hello, 1, 1);
+  return s;
+}
+
+static bool on_main(void *data) { return pthread_equal(pthread_self(), main_thread); }
+
+static void post_task(FlutterTask task, uint64_t at, void *data) {
+  pthread_mutex_lock(&lock);
+  if (task_count < 256) tasks[task_count].task = task, tasks[task_count++].at = at;
+  pthread_mutex_unlock(&lock);
+  char c = 0;
+  if (write(wake[1], &c, 1) != 1) perror("wake");
+}
+
+// Runs what is due and returns how long to sleep, in ms.
+static int run_tasks(void) {
+  for (;;) {
+    FlutterTask task;
+    int found = 0, wait = -1;
+    uint64_t now = FlutterEngineGetCurrentTime();
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < task_count; i++) {
+      if (tasks[i].at <= now) {
+        task = tasks[i].task, tasks[i] = tasks[--task_count], found = 1;
+        break;
+      }
+      int ms = (tasks[i].at - now) / 1000000 + 1;
+      if (wait < 0 || ms < wait) wait = ms;
+    }
+    pthread_mutex_unlock(&lock);
+    if (!found) return wait;
+    FlutterEngineRunTask(engine, &task);
+  }
+}
+
+static void log_message(const char *tag, const char *message, void *data) { printf("%s: %s\n", tag, message); }
+
+static void touch(int finger, const int32_t *p) {
+  static int down[10];
+  if (finger < 0 || finger > 9) return;
+  FlutterPointerEvent e = {.struct_size = sizeof e};
+  e.phase = p[0] == 0 ? kDown : p[0] == 1 ? kMove : kUp;
+  e.timestamp = FlutterEngineGetCurrentTime() / 1000;
+  e.x = p[1], e.y = p[2];
+  e.device = finger;
+  e.device_kind = kFlutterPointerDeviceKindTouch;
+  if (e.phase == kDown && !down[finger]) {
+    FlutterPointerEvent add = e;
+    add.phase = kAdd;
+    FlutterEngineSendPointerEvent(engine, &add, 1);
+    down[finger] = 1;
+  }
+  FlutterEngineSendPointerEvent(engine, &e, 1);
+  if (e.phase == kUp) {
+    e.phase = kRemove;
+    FlutterEngineSendPointerEvent(engine, &e, 1);
+    down[finger] = 0;
+  }
+}
+
+int main(void) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+  setvbuf(stderr, NULL, _IONBF, 0);
+  if (getenv("FLUTTER_WEBOS_SCREEN_W")) width = atoi(getenv("FLUTTER_WEBOS_SCREEN_W"));
+  if (getenv("FLUTTER_WEBOS_SCREEN_H")) height = atoi(getenv("FLUTTER_WEBOS_SCREEN_H"));
+  if ((sock = connect_launcher("V")) < 0) return puts("host: not started by the launcher"), 1;
+  FlutterRendererConfig renderer = {0};
+  if (renderer_start(&renderer)) return 1;
+
+  main_thread = pthread_self();
+  if (pipe(wake)) return 1;
+  FlutterTaskRunnerDescription platform = {
+      .struct_size = sizeof platform, .runs_task_on_current_thread_callback = on_main,
+      .post_task_callback = post_task, .identifier = 1};
+  FlutterCustomTaskRunners runners = {.struct_size = sizeof runners, .platform_task_runner = &platform};
+  FlutterEngineAOTDataSource source = {.type = kFlutterEngineAOTDataSourceTypeElfPath, .elf_path = "app.so"};
+  FlutterEngineAOTData aot = NULL;
+  if (FlutterEngineCreateAOTData(&source, &aot)) return puts("host: cannot load app.so"), 1;
+  FlutterProjectArgs args = {
+      .struct_size = sizeof args, .assets_path = "flutter_assets", .icu_data_path = "icudtl.dat",
+      .aot_data = aot, .log_message_callback = log_message, .custom_task_runners = &runners};
+  int result = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
+  printf("host: engine run %d\n", result);
+  if (result) return 1;
+  FlutterWindowMetricsEvent metrics = {
+      .struct_size = sizeof metrics, .width = width, .height = height,
+      .pixel_ratio = (width < height ? width : height) <= 480 ? (width < height ? width : height) / 360.0 : 1};
+  FlutterEngineSendWindowMetricsEvent(engine, &metrics);
+
+
+  for (;;) {
+    struct pollfd fds[2] = {{sock, POLLIN}, {wake[0], POLLIN}};
+    poll(fds, 2, run_tasks());
+    char drain[64];
+    if (fds[1].revents && read(wake[0], drain, sizeof drain) < 0) break;
+    if (!fds[0].revents) continue;
+    uint32_t h[3];
+    uint8_t payload[4096];
+    if (io_all(sock, h, sizeof h, 0) || h[2] > sizeof payload || io_all(sock, payload, h[2], 0)) break;
+    if (h[0] == 20 /* LPDK_TOUCH */) touch(h[1], (const int32_t *)payload);
+    if (h[0] == 22 /* LPDK_QUIT */) break;
+  }
+  FlutterEngineShutdown(engine);
+  return 0;
+}

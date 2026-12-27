@@ -1,0 +1,103 @@
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <gnu/libc-version.h>
+#include <signal.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <sys/utsname.h>
+#include <unistd.h>
+#include "launcher.h"
+
+int lunacy;
+char app_id[128] = "flutter-app", log_path[256];
+
+static void read_app_id(void) {
+  char json[4096];
+  int fd = open("appinfo.json", O_RDONLY);
+  if (fd < 0) return;
+  int n = read(fd, json, sizeof json - 1);
+  close(fd);
+  if (n <= 0) return;
+  json[n] = 0;
+  char *at = strstr(json, "\"id\":\"");
+  if (!at) return;
+  at += 6;
+  size_t length = strcspn(at, "\"");
+  if (length && length < sizeof app_id) memcpy(app_id, at, length), app_id[length] = 0;
+}
+
+static void open_log(void) {
+  const char *folders[] = {"/media/internal", "/tmp"};
+  for (int i = 0; i < 2; i++) {
+    snprintf(log_path, sizeof log_path, "%s/%s.log", folders[i], app_id);
+    int fd = open(log_path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0644);
+    if (fd >= 0) {
+      dup2(fd, 1), dup2(fd, 2);
+      if (fd > 2) close(fd);
+      return;
+    }
+  }
+}
+
+int main(int argc, char **argv) {
+  setvbuf(stdout, NULL, _IONBF, 0);
+  signal(SIGPIPE, SIG_IGN);
+  char folder[512];
+  snprintf(folder, sizeof folder, "%s", argv[0]);
+  char *slash = strrchr(folder, '/');
+  if (slash) {
+    *slash = 0;
+    if (chdir(folder)) {}
+  }
+  read_app_id();
+  open_log();
+  lunacy = getenv("LUNACY_PDK_REEXEC") != NULL;
+
+  struct utsname u;
+  uname(&u);
+  say("launcher: %s %s %s, glibc %s%s", u.sysname, u.release, u.machine, gnu_get_libc_version(), lunacy ? ", Lunacy" : "");
+  const char *programs[] = {"lib/ld", "flutter_host", "host_sw"};
+  for (int i = 0; i < 3; i++)
+    if (chmod(programs[i], 0755)) say("launcher: cannot make %s executable", programs[i]);
+
+  void *pdl = dlopen("libpdl.so", RTLD_NOW);
+  if (pdl) {
+    int (*init)(unsigned) = (int (*)(unsigned))dlsym(pdl, "PDL_Init");
+    if (init) init(0);
+  }
+  if (screen_open()) return 1;
+
+  struct sockaddr_un addr = {.sun_family = AF_UNIX};
+  snprintf(addr.sun_path + 1, sizeof addr.sun_path - 2, "flutter_webos_ce.%d", getpid());
+  int server = socket(AF_UNIX, SOCK_STREAM, 0);
+  if (bind(server, (struct sockaddr *)&addr, offsetof(struct sockaddr_un, sun_path) + 1 + strlen(addr.sun_path + 1)) ||
+      listen(server, 4))
+    say("launcher: cannot listen on its socket");
+
+  // A GPU run that took the whole app down is not tried again: that launch draws in software.
+  char state[200];
+  snprintf(state, sizeof state, "/media/internal/.%s.state", app_id);
+  int result = FAILED;
+  if (access(state, F_OK) == 0) {
+    say("launcher: the last start with the GPU did not finish, so this one skips it");
+    unlink(state);
+  } else {
+    close(open(state, O_WRONLY | O_CREAT, 0644));
+    result = program_run(server, "./flutter_host", 0, state);
+    unlink(state);
+  }
+  if (result == FAILED) result = program_run(server, "./host_sw", 1, NULL);
+  if (result != FAILED) return 0;
+
+  while (!input_poll(-1)) {
+    screen_failed();
+    usleep(100000);
+  }
+  return 0;
+}

@@ -1,0 +1,6 @@
+SDL_GL_SetAttribute
+SDL_GL_SwapBuffers
+SDL_GetError
+SDL_Init
+SDL_PollEvent
+SDL_SetVideoMode
