@@ -67,13 +67,23 @@ void main(List<String> args) => build(args, (input, output) async {
     name: 'answer',
     assetName: 'answer.dart',
     sources: ['src/answer.c'],
+    flags: ['-Wl,--no-undefined'],
+    libraries: ['m'],
   ).run(input: input, output: output);
 });
 ''');
       write('src/answer.c', '''
+#include <dlfcn.h>
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
-double answer(double x) { printf("asked"); return sqrt(x) * 42; }
+static void *run(void *x) { return dlopen("x.so", RTLD_NOW) ? x : 0; }
+double answer(double x) {
+  pthread_t t;
+  pthread_create(&t, 0, run, 0);
+  printf("asked");
+  return sqrt(x) * 42;
+}
 ''');
       final dart = await FlutterSdk.locate();
       final got = await Process.run(dart.dart.path, [
@@ -128,7 +138,7 @@ $settings''');
         for (final (name, script) in [
           (
             'sqlite3',
-            '''
+            r'''
   final path = input.userDefines.path('path');
   await CBuilder.library(
     name: 'sqlite3',

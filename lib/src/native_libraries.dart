@@ -145,35 +145,50 @@ Directory _without(Set<String> skip, File config, Directory work) {
   return view;
 }
 
+String _quoted(String argument) => "'${argument.replaceAll("'", r"'\''")}'";
+
 /// Stand-ins for the compiler tools that aim the NDK's at webOS. Build scripts
 /// know the tools by their names, so the stand-ins have the same ones.
 CCompilerConfig _compiler(Directory sysroot, Directory ndk, Directory work) {
   final folder = Directory(p.join(p.absolute(work.path), 'toolchain'))
     ..createSync(recursive: true);
-  Uri tool(String name, List<String> arguments) {
+  Uri tool(
+    String name,
+    List<String> arguments, [
+    List<String> after = const [],
+  ]) {
     final file = File(p.join(folder.path, name));
-    final command = [
-      llvmTool(ndk, name),
-      ...arguments,
-    ].map((a) => "'${a.replaceAll("'", r"'\''")}'").join(' ');
-    file.writeAsStringSync('#!/bin/sh\nexec $command "\$@"\n');
+    final command = [llvmTool(ndk, name), ...arguments].map(_quoted).join(' ');
+    file.writeAsStringSync(
+      '#!/bin/sh\nexec $command "\$@" ${after.map(_quoted).join(' ')}\n',
+    );
     final result = Process.runSync('chmod', ['+x', file.path]);
     if (result.exitCode != 0) throw BuildError('chmod: ${result.stderr}');
     return file.uri;
   }
 
   return CCompilerConfig(
-    compiler: tool('clang', [
-      '--target=arm-linux-gnueabihf',
-      '--sysroot=${sysroot.absolute.path}',
-      '--gcc-toolchain=${p.join(sysroot.absolute.path, 'usr')}',
-      '-march=armv7-a',
-      '-mfpu=neon',
-      '-mfloat-abi=hard',
-      '-fuse-ld=${llvmTool(ndk, 'ld.lld')}',
-      '-static-libgcc',
-      '-Qunused-arguments',
-    ]),
+    compiler: tool(
+      'clang',
+      [
+        '--target=arm-linux-gnueabihf',
+        '--sysroot=${sysroot.absolute.path}',
+        '--gcc-toolchain=${p.join(sysroot.absolute.path, 'usr')}',
+        '-march=armv7-a',
+        '-mfpu=neon',
+        '-mfloat-abi=hard',
+        '-fuse-ld=${llvmTool(ndk, 'ld.lld')}',
+        '-static-libgcc',
+        '-Qunused-arguments',
+      ],
+      [
+        // Newer C libraries hold these themselves, so build scripts don't ask.
+        '-Wl,--as-needed',
+        '-lpthread',
+        '-ldl',
+        '-Wl,--no-as-needed',
+      ],
+    ),
     archiver: tool('llvm-ar', const []),
     linker: tool('ld.lld', const []),
   );
