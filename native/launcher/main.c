@@ -12,6 +12,7 @@
 #include <sys/un.h>
 #include <sys/utsname.h>
 #include <unistd.h>
+#include "bus.h"
 #include "launcher.h"
 
 int lunacy;
@@ -25,6 +26,11 @@ void keyboard(int on) {
   int (*set)(int) = pdl ? (int (*)(int))dlsym(pdl, "PDL_SetKeyboardState") : NULL;
   if (set) set(on);
   else say("launcher: there is no keyboard to %s", on ? "show" : "hide");
+}
+
+void bus_begin(void) {
+  bus_start(pdl ? (bus_call)dlsym(pdl, "PDL_ServiceCallWithCallback") : NULL,
+            pdl ? (bus_json)dlsym(pdl, "PDL_GetParamJson") : NULL, app_id, "/usr/bin/luna-send");
 }
 
 // Lunacy stands a folder of its own in for /media/internal with a preload that the Flutter

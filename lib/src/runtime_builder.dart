@@ -14,7 +14,7 @@ import 'ndk.dart';
 import 'sysroot.dart';
 
 /// Bump when the commands below change, so that cached runtimes are rebuilt.
-const _recipe = 2;
+const _recipe = 4;
 
 const _glibc = {
   'ld-2.19.so': ['ld', 'ld-linux-armhf.so.3'],
@@ -218,6 +218,7 @@ Future<Directory> buildRuntime({
     'programs',
     'replay',
     'audio',
+    'bus',
   ]) {
     launcher.add(object('$name.o'));
     await run(clang, [

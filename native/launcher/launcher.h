@@ -16,6 +16,7 @@ int io_all(int fd, void *bytes, size_t n, int writing);
 extern char media[];  // Where the user's files are.
 
 void keyboard(int on);
+void bus_begin(void);  // bus_start with the device's library.
 
 // Sound: [socket] asks the app for it, and SDL plays it.
 void audio_start(int socket);

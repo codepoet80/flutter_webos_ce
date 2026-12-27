@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include "bus.h"
 #include "launcher.h"
 
 static uint8_t *payload;
@@ -16,6 +17,15 @@ static int receive(int fd, uint32_t h[3]) {
   if (io_all(fd, h, 12, 0)) return -1;
   if (h[2] > cap && !(payload = realloc(payload, cap = h[2]))) return -1;
   return io_all(fd, payload, h[2], 0);
+}
+
+// Where bus replies go: the program's own socket.
+static int program_socket = -1;
+static void to_program(const char *message, size_t length) {
+  uint32_t header[3] = {101, 0, length};
+  if (program_socket < 0) return;
+  io_all(program_socket, header, sizeof header, 1);
+  io_all(program_socket, (void *)message, length, 1);
 }
 
 // Copies what a child prints into the log, a line at a time.
@@ -87,13 +97,16 @@ int program_run(int server, const char *program, int software, const char *state
     execute(program);
   }
   close(out[1]);
+  bus_begin();
   int video = -1, gl = -1, pipe_fd = out[0], status = 0, result = FAILED;
   int before = replay_frames(), frames = 0;
   double since = now(), first_frame = 0;
   for (;;) {
     audio_ask();
-    struct pollfd fds[5] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}, {audio_socket(), POLLIN}};
-    poll(fds, 5, 4);
+    struct pollfd fds[5 + BUS_FDS] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}, {audio_socket(), POLLIN}};
+    poll(fds, 5 + bus_fds(fds + 5), 4);
+    program_socket = video;
+    bus_receive(to_program);
     uint32_t h[3];
     if (fds[4].revents) audio_receive();
     if (fds[0].revents) {
@@ -108,6 +121,7 @@ int program_run(int server, const char *program, int software, const char *state
     if (fds[1].revents) {
       if (receive(video, h)) close(video), video = -1;
       else if (h[0] == 100 /* keyboard */) keyboard(h[1]);
+      else if (h[0] == 101 /* bus */) program_socket = video, bus_request((const char *)payload, h[2], to_program);
       else if (h[0] == 2 /* LPDK_FRAME */ && picture) screen_show_picture(picture), frames++;
     }
     if (fds[2].revents) {
@@ -144,6 +158,8 @@ int program_run(int server, const char *program, int software, const char *state
   }
   close(out[0]);
   audio_stop();
+  bus_stop();
+  program_socket = -1;
   if (video >= 0) close(video);
   if (gl >= 0) close(gl);
   if (picture) munmap(picture, width * height * 4);

@@ -62,6 +62,14 @@ The app writes a log to `/media/internal/<app id>.log`, on the device's USB driv
 `Platform.environment['FLUTTER_WEBOS_MEDIA']` is the folder a computer sees over USB,
 `/media/internal` on a device. Use it rather than the path: in Lunacy the files are elsewhere.
 
+## webOS services
+
+The `flutter_webos/bus` channel calls webOS's service bus. Send, as UTF-8,
+`id\nsubscribe\nuri\npayload`, where `id` is a number of your choosing and `subscribe`
+is `1` for a call that keeps answering. Each answer arrives on the same channel as
+`id\njson`. A request or answer can be 4096 bytes at most. A TouchPad makes the call
+through `PDL_ServiceCall`; Lunacy does not have it, so `luna-send` is used there.
+
 ## Typing
 
 Text fields open the device's keyboard, and the back gesture goes back a page. The keyboard

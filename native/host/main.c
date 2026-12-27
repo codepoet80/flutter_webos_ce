@@ -83,6 +83,9 @@ static void platform_message(const FlutterPlatformMessage *m, void *data) {
     int keyboard = textinput_receive((const char *)m->message, m->message_size);
     if (keyboard >= 0) send_message(100 /* keyboard */, keyboard, NULL, 0);
     reply = "[null]";
+  } else if (!strcmp(m->channel, "flutter_webos/bus") && m->message_size <= 4096) {
+    send_message(101 /* bus */, 0, m->message, m->message_size);
+    reply = "ok";
   }
   if (m->response_handle)
     FlutterEngineSendPlatformMessageResponse(engine, m->response_handle, (const uint8_t *)reply,
@@ -163,6 +166,7 @@ int main(void) {
     if (h[0] == 20 /* LPDK_TOUCH */) touch(h[1], (const int32_t *)payload);
     if (h[0] == 21 /* LPDK_KEY */ && h[1]) key((const int32_t *)payload);
     if (h[0] == 22 /* LPDK_QUIT */) break;
+    if (h[0] == 101 /* bus reply */) to_framework("flutter_webos/bus", (const char *)payload, h[2]);
   }
   FlutterEngineShutdown(engine);
   return 0;
