@@ -15,7 +15,7 @@ import 'ndk.dart';
 import 'sysroot.dart';
 
 /// Bump when the commands below change, so that cached runtimes are rebuilt.
-const _recipe = 17;
+const _recipe = 18;
 
 const _glibc = {
   'ld-2.19.so': ['ld', 'ld-linux-armhf.so.3'],
@@ -169,6 +169,19 @@ Future<Directory> buildRuntime({
     out('host_sw'),
   ]);
 
+  // Names the folders the app keeps its files in: see gio.c.
+  await run(clang, [
+    ...hard,
+    '-shared',
+    '-fPIC',
+    source('host/gio.c'),
+    '-fuse-ld=$lld',
+    '-static-libgcc',
+    '-Wl,-soname,libgio-2.0.so.0',
+    '-o',
+    out('lib/libgio-2.0.so.0'),
+  ]);
+
   // What the sound library finds as JACK, its way out through the launcher.
   await run(clang, [
     ...hard,
@@ -296,6 +309,7 @@ Future<Directory> buildRuntime({
     'flutter_host',
     'host_sw',
     'lib/libjack.so.0',
+    'lib/libgio-2.0.so.0',
   ]) {
     final file = File(out(name));
     file.writeAsBytesSync(reorderRelPlt(file.readAsBytesSync()));

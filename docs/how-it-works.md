@@ -29,7 +29,13 @@ Lunacy (`native/vendor/lunacy`), which the launcher replays on the device's GPU 
 `software.c` draws into a file both sides map into memory.
 
 webOS keeps the screen the device's own way up, so an app turns its own picture: the launcher reads
-the accelerometer (`tilt.c`), and the program decides the turn, draws turned and maps touches back.
+the accelerometer (`tilt.c`), and the program decides the turn and maps touches back. Flutter draws
+each frame off screen (`gpu.c` is its compositor), so it can be drawn turned, and part of the way
+round while a turn is animating (`spin.h`, `turned_quad.h`). In software the launcher does the same
+with the picture.
+
+`gio.c` is a stand-in for GIO, which Flutter asks for the app's ID to name the app's data folder.
+Without it the folder takes the program's name, which differs between the two programs.
 
 ## The build (`lib/src`)
 
