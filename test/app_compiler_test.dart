@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_webos_ce/src/app_compiler.dart';
@@ -22,7 +23,7 @@ void main() {
       dartVersion: '3.0.0',
     );
     await expectLater(
-      compileApp(sdk, root),
+      compileApp(sdk, root, confirm: (_) => false),
       throwsA(
         isA<BuildError>().having(
           (e) => e.message,
@@ -51,6 +52,88 @@ void main() {
     expect(nativePluginsOf(Directory('${root.path}/none')), isEmpty);
   });
 
+  test('the plugin registrant is compiled in when Flutter made one', () {
+    expect(registrantArguments(root), isEmpty);
+    final file = write(
+      '.dart_tool/flutter_build/dart_plugin_registrant.dart',
+      '',
+    );
+    final uri = file.absolute.uri.toString();
+    expect(registrantArguments(root), [
+      '--source',
+      uri,
+      '--source',
+      'package:flutter/src/dart_plugin_registrant.dart',
+      '-Dflutter.dart_plugin_registrant=$uri',
+    ]);
+  });
+
+  test('the ARM compiler is not fetched without a yes', () async {
+    final sdk = FlutterSdk(
+      root: root,
+      engineRevision: engineRevision,
+      dartVersion: '3.0.0',
+    );
+    final asked = <Download>[];
+    await expectLater(
+      genSnapshot(
+        sdk,
+        root,
+        home: root.path,
+        confirm: (missing) {
+          asked.addAll(missing);
+          return false;
+        },
+      ),
+      throwsA(
+        isA<BuildError>().having(
+          (e) => e.message,
+          'message',
+          contains('--yes'),
+        ),
+      ),
+    );
+    expect(asked.single.name, contains('gen_snapshot'));
+  });
+
+  test(
+    "a Dart plugin's Linux implementation reaches the program",
+    () async {
+      final project = '${root.path}/plugged';
+      for (final (arguments, folder) in [
+        (['create', '--platforms', 'linux', project], null),
+        (['pub', 'add', 'path_provider'], project),
+      ]) {
+        final result = await Process.run(
+          'flutter',
+          arguments,
+          workingDirectory: folder,
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+      }
+      File('$project/lib/main.dart').writeAsStringSync('''
+import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  print(await getTemporaryDirectory());
+}
+''');
+      final app = await compileApp(
+        await FlutterSdk.locate(),
+        Directory(project),
+        confirm: (_) => false,
+      );
+      expect(
+        latin1.decode(app.aot.readAsBytesSync()),
+        contains('PathProviderLinux'),
+      );
+    },
+    tags: 'slow',
+    timeout: const Timeout(Duration(minutes: 8)),
+  );
+
   test(
     'a new app in a folder with a space compiles to an ARM program',
     () async {
@@ -67,6 +150,7 @@ void main() {
       final app = await compileApp(
         await FlutterSdk.locate(),
         Directory(project),
+        confirm: (_) => false,
       );
       final header = app.aot.readAsBytesSync().sublist(0, 20);
       expect(header.sublist(0, 4), [0x7f, 0x45, 0x4c, 0x46]);

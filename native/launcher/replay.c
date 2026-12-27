@@ -1,4 +1,4 @@
-/* Cut from Lunacy's gl_server.c (Apache 2.0) for the spike's front program. */
+/* Cut from Lunacy's gl_server.c (Apache 2.0): replays the GL calls a program streams. */
 #define GLES_VERSION 2
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>

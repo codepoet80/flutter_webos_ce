@@ -62,6 +62,18 @@ void main() {
     ]) {
       expect(data.findFile('$app/$file'), isNotNull, reason: file);
     }
+    final notices = utf8.decode(
+      data.findFile('$app/NOTICES.txt')!.readBytes()!,
+    );
+    for (final part in [
+      'GNU LESSER GENERAL PUBLIC LICENSE',
+      'Version 2.1, February 1999',
+      'This is the Debian prepackaged version of the GNU C Library',
+      'Apache License',
+      'END OF TERMS AND CONDITIONS',
+    ]) {
+      expect(notices, contains(part));
+    }
     expect(data.findFile('$app/lib/ld')!.mode & 0x49, isNot(0));
     final icon = data.findFile('$app/icon.png')!.readBytes()!;
     expect(icon.sublist(1, 4), ascii.encode('PNG'));

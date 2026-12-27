@@ -25,7 +25,8 @@ const _glibc = {
   'librt-2.19.so': ['librt.so.1'],
 };
 
-Future<Directory> _nativeSources() async {
+/// The C sources and vendored files that come with this package.
+Future<Directory> nativeSources() async {
   final lib = await Isolate.resolvePackageUri(
     Uri.parse('package:flutter_webos_ce/src/runtime_builder.dart'),
   );
@@ -56,7 +57,7 @@ Future<Directory> buildRuntime({
   if (engineRevision != engineDownload.url.pathSegments.reversed.elementAt(1)) {
     throw BuildError('There is no engine for Flutter engine $engineRevision.');
   }
-  final native = await _nativeSources();
+  final native = await nativeSources();
   final runtime = Directory(
     p.join(cache.root.path, 'runtime', '$engineRevision-${_key(native)}'),
   );

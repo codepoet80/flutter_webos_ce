@@ -37,19 +37,23 @@ Future<File> build(
       (throw BuildError(
         'No Android NDK found. Install one, or set ANDROID_NDK_HOME.',
       ));
+  bool confirm(List<Download> missing) =>
+      confirmDownloads(missing, assumeYes: assumeYes);
   // The app comes first: what is wrong with it shows before anything is downloaded.
-  final app = await compileApp(await FlutterSdk.locate(), project);
+  final app = await compileApp(
+    await FlutterSdk.locate(),
+    project,
+    confirm: confirm,
+  );
   if (app.nativePlugins.isNotEmpty) {
     stderr.writeln(
       'Warning: these plugins have native code and will not work on webOS yet: '
       '${app.nativePlugins.join(', ')}',
     );
   }
+  final cacheRoot = defaultCacheRoot(Platform.environment);
   final runtime = await buildRuntime(
-    cache: Cache(
-      defaultCacheRoot(Platform.environment),
-      confirm: (missing) => confirmDownloads(missing, assumeYes: assumeYes),
-    ),
+    cache: Cache(cacheRoot, confirm: confirm),
     engineRevision: engineRevision,
     ndk: ndk,
   );
@@ -77,11 +81,37 @@ Future<File> build(
   files['icon.png'] = PackageFile(
     config.icon?.readAsBytesSync() ?? placeholderIcon(),
   );
-  files['NOTICES.txt'] = PackageFile(utf8.encode(_notices));
+  files['NOTICES.txt'] = PackageFile(
+    utf8.encode(await _noticesWithLicenses(cacheRoot)),
+  );
 
   output.createSync(recursive: true);
   return File(p.join(output.path, '${config.id}_${config.version}_armv7.ipk'))
     ..writeAsBytesSync(buildIpk(config: config, appFiles: files));
+}
+
+/// The notices followed by the license texts that have to travel with the code.
+Future<String> _noticesWithLicenses(Directory cacheRoot) async {
+  final native = await nativeSources();
+  final texts = [
+    File(
+      p.join(
+        cacheRoot.path,
+        'sysroot',
+        'usr',
+        'share',
+        'doc',
+        'libc6',
+        'copyright',
+      ),
+    ),
+    File(p.join(native.path, 'vendor', 'glibc', 'COPYING.LIB')),
+    File(p.join(native.path, 'vendor', 'lunacy', 'LICENSE')),
+  ];
+  return [
+    _notices,
+    for (final file in texts) file.readAsStringSync(),
+  ].join('\n${'=' * 72}\n\n');
 }
 
 /// A plain 64x64 square, for an app that names no icon.

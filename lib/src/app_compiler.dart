@@ -66,7 +66,11 @@ Future<void> _run(
 }
 
 /// Builds the app's assets and its Dart code for 32-bit ARM Linux.
-Future<CompiledApp> compileApp(FlutterSdk sdk, Directory project) async {
+Future<CompiledApp> compileApp(
+  FlutterSdk sdk,
+  Directory project, {
+  required bool Function(List<Download>) confirm,
+}) async {
   if (sdk.engineRevision != engineRevision) {
     throw BuildError(
       'Your Flutter uses engine ${sdk.engineRevision}, which has no webOS engine yet. '
@@ -105,9 +109,12 @@ Future<CompiledApp> compileApp(FlutterSdk sdk, Directory project) async {
     findPackageConfig(project).path,
     '--output-dill',
     dill,
+    ...registrantArguments(project),
     'package:$name/main.dart',
   ], folder: root);
-  await _run((await _genSnapshot(sdk, work)).path, [
+  final home = Platform.environment['HOME'] ?? '.';
+  final compiler = await genSnapshot(sdk, work, home: home, confirm: confirm);
+  await _run(compiler.path, [
     '--snapshot_kind=app-aot-elf',
     '--elf=${aot.path}',
     dill,
@@ -122,16 +129,38 @@ Future<CompiledApp> compileApp(FlutterSdk sdk, Directory project) async {
   );
 }
 
-/// The compiler for ARM Linux, which Dart fetches the first time it cross-compiles.
-Future<File> _genSnapshot(FlutterSdk sdk, Directory work) async {
-  final folder = Directory(
+/// What the frontend compiler needs to call each Dart plugin's registerWith(),
+/// as `flutter build` passes it. `flutter build bundle` writes the file.
+List<String> registrantArguments(Directory project) {
+  final file = File(
     p.join(
-      Platform.environment['HOME'] ?? '.',
-      '.dart',
-      'dartdev',
-      'sdk_cache',
-      sdk.dartVersion,
+      p.absolute(project.path),
+      '.dart_tool',
+      'flutter_build',
+      'dart_plugin_registrant.dart',
     ),
+  );
+  if (!file.existsSync()) return const [];
+  final uri = file.uri.toString();
+  return [
+    '--source',
+    uri,
+    '--source',
+    'package:flutter/src/dart_plugin_registrant.dart',
+    '-Dflutter.dart_plugin_registrant=$uri',
+  ];
+}
+
+/// The compiler for ARM Linux, which Dart fetches the first time it
+/// cross-compiles, after [confirm] agrees. Dart checks what it downloads.
+Future<File> genSnapshot(
+  FlutterSdk sdk,
+  Directory work, {
+  required String home,
+  required bool Function(List<Download>) confirm,
+}) async {
+  final folder = Directory(
+    p.join(home, '.dart', 'dartdev', 'sdk_cache', sdk.dartVersion),
   );
   File? find() => folder.existsSync()
       ? folder.listSync().whereType<File>().where((f) {
@@ -142,6 +171,17 @@ Future<File> _genSnapshot(FlutterSdk sdk, Directory work) async {
       : null;
   final existing = find();
   if (existing != null) return existing;
+  final wanted = Download(
+    name: "Dart's gen_snapshot for ARM Linux",
+    url: Uri.parse('https://storage.googleapis.com/dart-archive/'),
+    sha256: '',
+  );
+  if (!confirm([wanted])) {
+    throw BuildError(
+      'Nothing was downloaded. '
+      'Run again and answer yes, or pass --yes.',
+    );
+  }
   final stub = File(p.join(work.path, 'stub.dart'))
     ..writeAsStringSync('void main() {}\n');
   await _run(p.join(sdk.root.path, 'bin', 'cache', 'dart-sdk', 'bin', 'dart'), [

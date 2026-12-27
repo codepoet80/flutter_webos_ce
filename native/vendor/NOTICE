@@ -5,3 +5,4 @@ Third-party code in this folder:
   launcher/replay.c is cut from the same project's gl_server.c.
 - khronos/: OpenGL ES headers, The Khronos Group, under the licenses in their headers.
 - flutter/embedder.h: The Flutter Authors, BSD 3-Clause.
+- glibc/COPYING.LIB: the GNU LGPL 2.1, packaged with every app because it carries glibc.

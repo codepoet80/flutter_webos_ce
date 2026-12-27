@@ -17,6 +17,7 @@ In your Flutter project:
 
 The first build asks before downloading the engine and Debian's C library (checked by
 SHA-256, kept in `~/.cache/flutter_webos_ce`). The package is written to `build/webos/`.
+The first build also lets Dart fetch its ARM compiler, after asking.
 `--yes` downloads without asking; `-o <dir>` writes elsewhere.
 
 Settings are optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
@@ -38,7 +39,8 @@ The app writes a log to `/media/internal/<app id>.log`, on the device's USB driv
 ## Not supported yet
 
 Keyboard and text input, pause and resume, the back gesture, rotation and screen scaling,
-platform services, plugins (those with native code will not work), sound, and `flutter run`.
+platform services, plugins with native code, sound, and `flutter run`. Plugins written in Dart are
+compiled in, but none has been tried on a device.
 Apps built for Linux see `Platform.isLinux`.
 
 ## Tests
