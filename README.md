@@ -41,8 +41,9 @@ An app can tell it is running on webOS, where `Platform.isLinux` is also true:
 const isWebOS = bool.fromEnvironment('FLUTTER_WEBOS');
 ```
 
-An app that does not bundle Roboto gets the Flutter SDK's copy, because webOS has no system
-fonts the engine can find. Text in other system fonts will not show.
+webOS has no system fonts the engine can find, so the package gets the Flutter SDK's Roboto,
+under its own name and as Arial, unless the app bundles those. Text asking for a font the app
+does not have is drawn in Arial's stand-in.
 
 The app writes a log to `/media/internal/<app id>.log`, on the device's USB drive.
 
