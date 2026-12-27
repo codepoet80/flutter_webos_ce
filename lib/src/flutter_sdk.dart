@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import 'errors.dart';
 
 /// The installed Flutter the app is built with.
@@ -14,6 +16,10 @@ class FlutterSdk {
   final Directory root;
   final String engineRevision;
   final String dartVersion;
+
+  /// The SDK's Dart program.
+  File get dart =>
+      File(p.join(root.path, 'bin', 'cache', 'dart-sdk', 'bin', 'dart'));
 
   static Future<FlutterSdk> locate() async {
     try {

@@ -8,6 +8,27 @@ import 'package:archive/archive.dart';
 import 'package:flutter_webos_ce/src/build.dart';
 import 'package:test/test.dart';
 
+import 'native_app.dart';
+
+/// The files an .ipk installs.
+Archive dataOf(File ipk) {
+  final bytes = ipk.readAsBytesSync();
+  var at = 8;
+  while (at < bytes.length) {
+    final name = ascii.decode(bytes.sublist(at, at + 16)).trim();
+    final size = int.parse(
+      ascii.decode(bytes.sublist(at + 48, at + 58)).trim(),
+    );
+    if (name == 'data.tar.gz') {
+      return TarDecoder().decodeBytes(
+        GZipDecoder().decodeBytes(bytes.sublist(at + 60, at + 60 + size)),
+      );
+    }
+    at += 60 + size + size % 2;
+  }
+  throw StateError('No data.tar.gz in $ipk');
+}
+
 void main() {
   test('a new Flutter app becomes an installable package', () async {
     final root = Directory.systemTemp.createTempSync('build');
@@ -31,21 +52,7 @@ void main() {
       'com.example.counter-app_1.0.0_armv7.ipk',
     );
 
-    final bytes = ipk.readAsBytesSync();
-    var at = 8;
-    late Archive data;
-    while (at < bytes.length) {
-      final name = ascii.decode(bytes.sublist(at, at + 16)).trim();
-      final size = int.parse(
-        ascii.decode(bytes.sublist(at + 48, at + 58)).trim(),
-      );
-      if (name == 'data.tar.gz') {
-        data = TarDecoder().decodeBytes(
-          GZipDecoder().decodeBytes(bytes.sublist(at + 60, at + 60 + size)),
-        );
-      }
-      at += 60 + size + size % 2;
-    }
+    final data = dataOf(ipk);
     const app = './usr/palm/applications/com.example.counter-app';
     for (final file in [
       'launcher',
@@ -81,5 +88,30 @@ void main() {
     expect(data.findFile('$app/lib/ld')!.mode & 0x49, isNot(0));
     final icon = data.findFile('$app/icon.png')!.readBytes()!;
     expect(icon.sublist(1, 4), ascii.encode('PNG'));
+  }, timeout: const Timeout(Duration(minutes: 8)));
+
+  test("an app's native code is packaged and named to the engine", () async {
+    final root = Directory.systemTemp.createTempSync('build');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final project = Directory('${root.path}/native_app');
+    await createNativeApp(project.path);
+    final ipk = await build(
+      project,
+      output: Directory('${root.path}/out'),
+      assumeYes: false,
+    );
+    final data = dataOf(ipk);
+    const app = './usr/palm/applications/com.example.native-app';
+    expect(data.findFile('$app/lib/libanswer.so'), isNotNull);
+    final manifest = utf8.decode(
+      data
+          .findFile('$app/flutter_assets/NativeAssetsManifest.json')!
+          .readBytes()!,
+    );
+    expect(manifest, contains('"linux_arm"'));
+    expect(
+      data.files.where((f) => f.name.contains('native_assets/jniLibs')),
+      isEmpty,
+    );
   }, timeout: const Timeout(Duration(minutes: 8)));
 }

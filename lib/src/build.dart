@@ -12,8 +12,10 @@ import 'errors.dart';
 import 'flutter_sdk.dart';
 import 'fonts.dart';
 import 'ipk.dart';
+import 'native_libraries.dart';
 import 'ndk.dart';
 import 'runtime_builder.dart';
+import 'sysroot.dart';
 
 const _notices = '''
 This app was packaged with flutter_webos_ce and carries these third-party pieces, each under
@@ -42,11 +44,8 @@ Future<File> build(
   bool confirm(List<Download> missing) =>
       confirmDownloads(missing, assumeYes: assumeYes);
   // The app comes first: what is wrong with it shows before anything is downloaded.
-  final app = await compileApp(
-    await FlutterSdk.locate(),
-    project,
-    confirm: confirm,
-  );
+  final sdk = await FlutterSdk.locate();
+  final app = await compileApp(sdk, project, confirm: confirm);
   if (app.nativePlugins.isNotEmpty) {
     stderr.writeln(
       'Warning: these plugins have native code and will not work on webOS yet: '
@@ -79,6 +78,16 @@ Future<File> build(
     add('flutter_assets/$path', file);
   }
   addFallbackFont(files, app.fonts);
+  addNativeLibraries(
+    files,
+    await buildNativeLibraries(
+      project,
+      dart: sdk.dart,
+      sysroot: await assembleSysroot(Cache(cacheRoot, confirm: confirm)),
+      ndk: ndk,
+      work: Directory(p.join(project.path, 'build', 'webos', 'intermediates')),
+    ),
+  );
   add('app.so', app.aot);
   add('icudtl.dat', app.icudtl);
   files['icon.png'] = PackageFile(

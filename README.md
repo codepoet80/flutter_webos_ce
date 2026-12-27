@@ -41,6 +41,10 @@ An app can tell it is running on webOS, where `Platform.isLinux` is also true:
 const isWebOS = bool.fromEnvironment('FLUTTER_WEBOS');
 ```
 
+Native code that a package builds with a build script (`hook/build.dart`) is compiled for webOS,
+against glibc 2.19. A script that downloads ready-made libraries does so as it would in any Flutter
+build, without asking here. Plugins that build native code with CMake are not compiled.
+
 webOS has no system fonts the engine can find, so the package gets the Flutter SDK's Roboto,
 under its own name and as Arial, unless the app bundles those. Text asking for a font the app
 does not have is drawn in Arial's stand-in.
