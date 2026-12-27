@@ -1,0 +1,83 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
+
+import 'errors.dart';
+
+/// What a package is called, from pubspec.yaml and flutter_webos_ce.yaml.
+class ProjectConfig {
+  ProjectConfig({
+    required this.id,
+    required this.title,
+    required this.version,
+    required this.vendor,
+    required this.packageName,
+    this.icon,
+    this.requiredMemory = 192,
+  });
+
+  final String id, title, version, vendor, packageName;
+  final File? icon;
+  final int requiredMemory;
+
+  static final _id = RegExp(r'^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)+$');
+  static final _version = RegExp(r'^\d+\.\d+\.\d+$');
+
+  static ProjectConfig load(Directory project) {
+    final pubspec = _read(project, 'pubspec.yaml');
+    if (pubspec == null || pubspec['name'] == null) {
+      throw BuildError(
+        'No pubspec.yaml with a name in ${project.path}. '
+        'Run this in a Flutter project.',
+      );
+    }
+    final settings = _read(project, 'flutter_webos_ce.yaml') ?? const {};
+    final name = '${pubspec['name']}';
+    final id =
+        '${settings['id'] ?? 'com.example.${name.replaceAll('_', '-')}'}';
+    if (!_id.hasMatch(id)) {
+      throw BuildError(
+        '"$id" is not a webOS app ID. Use lowercase words '
+        'joined by dots, such as com.example.my-app.',
+      );
+    }
+    final version =
+        '${settings['version'] ?? '${pubspec['version'] ?? '1.0.0'}'.split(RegExp(r'[+-]')).first}';
+    if (!_version.hasMatch(version)) {
+      throw BuildError(
+        '"$version" is not a webOS version. Use three numbers, such as 1.0.0.',
+      );
+    }
+    final iconPath = settings['icon'];
+    final icon = iconPath == null
+        ? null
+        : File(p.join(project.path, '$iconPath'));
+    if (icon != null && !icon.existsSync()) {
+      throw BuildError('The icon $iconPath does not exist.');
+    }
+    final memory = settings['required_memory'] ?? 192;
+    if (memory is! int)
+      throw BuildError('required_memory must be a whole number.');
+    return ProjectConfig(
+      id: id,
+      title: '${settings['title'] ?? name}',
+      version: version,
+      vendor: '${settings['vendor'] ?? 'Unknown'}',
+      packageName: name,
+      icon: icon,
+      requiredMemory: memory,
+    );
+  }
+
+  static Map<Object?, Object?>? _read(Directory project, String name) {
+    final file = File(p.join(project.path, name));
+    if (!file.existsSync()) return null;
+    try {
+      final yaml = loadYaml(file.readAsStringSync());
+      return yaml is Map ? yaml : null;
+    } on YamlException catch (e) {
+      throw BuildError('$name is not valid YAML: ${e.message}');
+    }
+  }
+}
