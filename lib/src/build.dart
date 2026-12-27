@@ -1,0 +1,123 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:path/path.dart' as p;
+
+import 'app_compiler.dart';
+import 'config.dart';
+import 'downloads.dart';
+import 'errors.dart';
+import 'flutter_sdk.dart';
+import 'ipk.dart';
+import 'ndk.dart';
+import 'runtime_builder.dart';
+
+const _notices = '''
+This app was packaged with flutter_webos_ce and carries these third-party pieces, each under
+its own license:
+- GNU C Library 2.19 (lib/ld, lib/libc.so.6 and friends), LGPL 2.1 or later. Unmodified Debian
+  build; source: https://snapshot.debian.org/package/glibc/2.19-18%2Bdeb8u10/
+- Flutter engine (lib/libflutter_engine.so), BSD 3-Clause, with two sections reordered after the
+  build. The licenses of what it and the app include are in flutter_assets/NOTICES.Z.
+- Graphics forwarding code from Lunacy by webOS Archive, Apache 2.0:
+  https://github.com/webOSArchive/Lunacy
+''';
+
+/// Builds [project] into an `.ipk` in [output].
+Future<File> build(
+  Directory project, {
+  required Directory output,
+  required bool assumeYes,
+}) async {
+  final config = ProjectConfig.load(project);
+  final ndk =
+      findNdk(Platform.environment) ??
+      (throw BuildError(
+        'No Android NDK found. Install one, or set ANDROID_NDK_HOME.',
+      ));
+  // The app comes first: what is wrong with it shows before anything is downloaded.
+  final app = await compileApp(await FlutterSdk.locate(), project);
+  if (app.nativePlugins.isNotEmpty) {
+    stderr.writeln(
+      'Warning: these plugins have native code and will not work on webOS yet: '
+      '${app.nativePlugins.join(', ')}',
+    );
+  }
+  final runtime = await buildRuntime(
+    cache: Cache(
+      defaultCacheRoot(Platform.environment),
+      confirm: (missing) => confirmDownloads(missing, assumeYes: assumeYes),
+    ),
+    engineRevision: engineRevision,
+    ndk: ndk,
+  );
+
+  final files = <String, PackageFile>{};
+  void add(String path, File file, {bool executable = false}) =>
+      files[path] = PackageFile(file.readAsBytesSync(), executable: executable);
+  Iterable<(String, File)> under(Directory folder) => folder
+      .listSync(recursive: true)
+      .whereType<File>()
+      .map(
+        (f) => (
+          p.posix.joinAll(p.split(p.relative(f.path, from: folder.path))),
+          f,
+        ),
+      );
+  for (final (path, file) in under(runtime)) {
+    add(path, file, executable: true);
+  }
+  for (final (path, file) in under(app.assets)) {
+    add('flutter_assets/$path', file);
+  }
+  add('app.so', app.aot);
+  add('icudtl.dat', app.icudtl);
+  files['icon.png'] = PackageFile(
+    config.icon?.readAsBytesSync() ?? placeholderIcon(),
+  );
+  files['NOTICES.txt'] = PackageFile(utf8.encode(_notices));
+
+  output.createSync(recursive: true);
+  return File(p.join(output.path, '${config.id}_${config.version}_armv7.ipk'))
+    ..writeAsBytesSync(buildIpk(config: config, appFiles: files));
+}
+
+/// A plain 64x64 square, for an app that names no icon.
+Uint8List placeholderIcon() {
+  const side = 64;
+  Uint8List chunk(String type, List<int> data) {
+    final body = [...ascii.encode(type), ...data];
+    final out = ByteData(12 + data.length)..setUint32(0, data.length);
+    out.buffer.asUint8List().setAll(4, body);
+    out.setUint32(8 + data.length, getCrc32(body));
+    return out.buffer.asUint8List();
+  }
+
+  final header = ByteData(13)
+    ..setUint32(0, side)
+    ..setUint32(4, side)
+    ..setUint8(8, 8) // bits per channel
+    ..setUint8(9, 2); // red, green, blue
+  final row = [
+    0,
+    for (var x = 0; x < side; x++) ...[0x02, 0x56, 0x9b],
+  ];
+  return Uint8List.fromList([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...chunk('IHDR', header.buffer.asUint8List()),
+    ...chunk(
+      'IDAT',
+      const ZLibEncoder().encodeBytes([for (var y = 0; y < side; y++) ...row]),
+    ),
+    ...chunk('IEND', const []),
+  ]);
+}

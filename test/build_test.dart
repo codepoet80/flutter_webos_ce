@@ -1,0 +1,69 @@
+@Tags(['slow'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_webos_ce/src/build.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('a new Flutter app becomes an installable package', () async {
+    final root = Directory.systemTemp.createTempSync('build');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final project = '${root.path}/counter_app';
+    final created = await Process.run('flutter', [
+      'create',
+      '--platforms',
+      'linux',
+      project,
+    ]);
+    expect(created.exitCode, 0, reason: '${created.stderr}');
+
+    final ipk = await build(
+      Directory(project),
+      output: Directory('${root.path}/out'),
+      assumeYes: false,
+    );
+    expect(
+      ipk.uri.pathSegments.last,
+      'com.example.counter-app_1.0.0_armv7.ipk',
+    );
+
+    final bytes = ipk.readAsBytesSync();
+    var at = 8;
+    late Archive data;
+    while (at < bytes.length) {
+      final name = ascii.decode(bytes.sublist(at, at + 16)).trim();
+      final size = int.parse(
+        ascii.decode(bytes.sublist(at + 48, at + 58)).trim(),
+      );
+      if (name == 'data.tar.gz') {
+        data = TarDecoder().decodeBytes(
+          GZipDecoder().decodeBytes(bytes.sublist(at + 60, at + 60 + size)),
+        );
+      }
+      at += 60 + size + size % 2;
+    }
+    const app = './usr/palm/applications/com.example.counter-app';
+    for (final file in [
+      'launcher',
+      'flutter_host',
+      'host_sw',
+      'app.so',
+      'icudtl.dat',
+      'icon.png',
+      'NOTICES.txt',
+      'appinfo.json',
+      'lib/ld',
+      'lib/libflutter_engine.so',
+      'flutter_assets/AssetManifest.bin',
+    ]) {
+      expect(data.findFile('$app/$file'), isNotNull, reason: file);
+    }
+    expect(data.findFile('$app/lib/ld')!.mode & 0x49, isNot(0));
+    final icon = data.findFile('$app/icon.png')!.readBytes()!;
+    expect(icon.sublist(1, 4), ascii.encode('PNG'));
+  }, timeout: const Timeout(Duration(minutes: 8)));
+}

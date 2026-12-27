@@ -1,0 +1,51 @@
+# flutter_webos_ce
+
+Build a Flutter app as a webOS package (`.ipk`) for the HP TouchPad, Lunacy and LuneOS.
+
+## Install
+
+You need Flutter 3.50.3 and an Android NDK (for its compiler). macOS is tested; Linux should
+work but has not been tried.
+
+    dart pub global activate --source path .
+
+## Build
+
+In your Flutter project:
+
+    flutter_webos_ce build
+
+The first build asks before downloading the engine and Debian's C library (checked by
+SHA-256, kept in `~/.cache/flutter_webos_ce`). The package is written to `build/webos/`.
+`--yes` downloads without asking; `-o <dir>` writes elsewhere.
+
+Settings are optional, in `flutter_webos_ce.yaml` beside `pubspec.yaml`:
+
+    id: com.example.player      # default: com.example.<package name>
+    title: Player               # default: the package name
+    version: 1.0.0              # default: from pubspec.yaml
+    vendor: You                 # default: Unknown
+    icon: assets/icon64.png     # 64x64; default: a plain square
+    required_memory: 192        # megabytes
+
+## Install on a device
+
+TouchPad, in developer mode: `palm-install build/webos/<file>.ipk`, or webOS Quick Install.
+On LuneOS, turn on "Legacy webOS games" first. For Lunacy, see `tool/lunacy.sh`.
+
+The app writes a log to `/media/internal/<app id>.log`, on the device's USB drive.
+
+## Not supported yet
+
+Keyboard and text input, pause and resume, the back gesture, rotation and screen scaling,
+platform services, plugins (those with native code will not work), sound, and `flutter run`.
+Apps built for Linux see `Platform.isLinux`.
+
+## Tests
+
+    dart test            # everything; the slow tests need the NDK and cached downloads
+    dart test -x slow
+
+## Licenses
+
+See `native/vendor/NOTICE`.
