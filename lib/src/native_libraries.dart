@@ -173,7 +173,11 @@ String _quoted(String argument) => "'${argument.replaceAll("'", r"'\''")}'";
 
 /// Stand-ins for the compiler tools that aim the NDK's at webOS. Build scripts
 /// know the tools by their names, so the stand-ins have the same ones.
-CCompilerConfig _compiler(Directory sysroot, Directory ndk, Directory work) {
+({Uri clang, Uri clangxx, Uri archiver, Uri ranlib, Uri linker}) crossTools(
+  Directory sysroot,
+  Directory ndk,
+  Directory work,
+) {
   final folder = Directory(p.join(p.absolute(work.path), 'toolchain'))
     ..createSync(recursive: true);
   Uri tool(
@@ -191,31 +195,35 @@ CCompilerConfig _compiler(Directory sysroot, Directory ndk, Directory work) {
     return file.uri;
   }
 
-  return CCompilerConfig(
-    compiler: tool(
-      'clang',
-      [
-        '--target=arm-linux-gnueabihf',
-        '--sysroot=${sysroot.absolute.path}',
-        '--gcc-toolchain=${p.join(sysroot.absolute.path, 'usr')}',
-        '-march=armv7-a',
-        '-mfpu=neon',
-        '-mfloat-abi=hard',
-        '-fuse-ld=${llvmTool(ndk, 'ld.lld')}',
-        '-static-libgcc',
-        '-Qunused-arguments',
-        ...cppFlags(sysroot),
-      ],
-      [
-        // Newer C libraries hold these themselves, so build scripts don't ask.
-        '-Wl,--as-needed',
-        '-lpthread',
-        '-ldl',
-        '-Wl,--no-as-needed',
-      ],
-    ),
+  final flags = [
+    '--target=arm-linux-gnueabihf',
+    '--sysroot=${sysroot.absolute.path}',
+    '--gcc-toolchain=${p.join(sysroot.absolute.path, 'usr')}',
+    '-march=armv7-a',
+    '-mfpu=neon',
+    '-mfloat-abi=hard',
+    '-fuse-ld=${llvmTool(ndk, 'ld.lld')}',
+    '-static-libgcc',
+    '-Qunused-arguments',
+    ...cppFlags(sysroot),
+  ];
+  // Newer C libraries hold these themselves, so build scripts don't ask.
+  const after = ['-Wl,--as-needed', '-lpthread', '-ldl', '-Wl,--no-as-needed'];
+  return (
+    clang: tool('clang', flags, after),
+    clangxx: tool('clang++', ['-static-libstdc++', ...flags], after),
     archiver: tool('llvm-ar', const []),
+    ranlib: tool('llvm-ranlib', const []),
     linker: tool('ld.lld', const []),
+  );
+}
+
+CCompilerConfig _compiler(Directory sysroot, Directory ndk, Directory work) {
+  final tools = crossTools(sysroot, ndk, work);
+  return CCompilerConfig(
+    compiler: tools.clang,
+    archiver: tools.archiver,
+    linker: tools.linker,
   );
 }
 

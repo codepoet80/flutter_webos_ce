@@ -64,3 +64,39 @@ void main() => runApp(
     '--offline',
   ], path);
 }
+
+/// Makes a Flutter app at [path] that uses Flutter's own FFI plugin template,
+/// whose C code is built by CMake, and a C++ source beside it.
+Future<void> createFfiPluginApp(String path) async {
+  Future<void> flutter(List<String> arguments, [String? folder]) async {
+    final result = await Process.run(
+      'flutter',
+      arguments,
+      workingDirectory: folder,
+    );
+    if (result.exitCode != 0) throw StateError('${result.stderr}');
+  }
+
+  await flutter(['create', '--platforms', 'linux', path]);
+  await flutter([
+    'create',
+    '-t',
+    'plugin_ffi',
+    '--platforms',
+    'linux',
+    '$path/sum_plugin',
+  ]);
+  File('$path/sum_plugin/src/words.cpp').writeAsStringSync('''
+#include <string>
+extern "C" __attribute__((visibility("default"))) int length_of(const char *s) {
+  return static_cast<int>(std::string(s).size());
+}
+''');
+  final cmake = File('$path/sum_plugin/src/CMakeLists.txt');
+  final sources = cmake.readAsStringSync().replaceFirst(
+    '"sum_plugin.c"',
+    '"sum_plugin.c" "words.cpp"',
+  );
+  cmake.writeAsStringSync('$sources\nenable_language(CXX)\n');
+  await flutter(['pub', 'add', 'sum_plugin', '--path', 'sum_plugin'], path);
+}

@@ -2,10 +2,22 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 import 'downloads.dart';
 import 'errors.dart';
 import 'flutter_sdk.dart';
+
+/// A plugin with native code for Linux.
+class NativePlugin {
+  NativePlugin({required this.name, required this.path, required this.ffi});
+
+  final String name;
+  final Directory path;
+
+  /// Called from Dart alone, with no side of its own in the desktop app.
+  final bool ffi;
+}
 
 class CompiledApp {
   CompiledApp({
@@ -25,8 +37,8 @@ class CompiledApp {
   /// The Flutter SDK's Roboto.
   final Directory fonts;
 
-  /// Plugins with native code, which does not run on webOS yet.
-  final List<String> nativePlugins;
+  /// The FFI ones are built; those with a platform side do not work on webOS.
+  final List<NativePlugin> nativePlugins;
 }
 
 File findPackageConfig(Directory project) {
@@ -41,7 +53,7 @@ File findPackageConfig(Directory project) {
   }
 }
 
-List<String> nativePluginsOf(Directory project) {
+List<NativePlugin> nativePluginsOf(Directory project) {
   final file = File(p.join(project.path, '.flutter-plugins-dependencies'));
   if (!file.existsSync()) return const [];
   final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
@@ -50,8 +62,27 @@ List<String> nativePluginsOf(Directory project) {
       const [];
   return [
     for (final plugin in linux.cast<Map<String, Object?>>())
-      if (plugin['native_build'] == true) '${plugin['name']}',
+      if (plugin['native_build'] == true)
+        NativePlugin(
+          name: '${plugin['name']}',
+          path: Directory('${plugin['path']}'),
+          ffi: _isFfi('${plugin['path']}'),
+        ),
   ];
+}
+
+bool _isFfi(String path) {
+  final pubspec = File(p.join(path, 'pubspec.yaml'));
+  if (!pubspec.existsSync()) return false;
+  final yaml = loadYaml(pubspec.readAsStringSync());
+  if (yaml case {
+    'flutter': {
+      'plugin': {'platforms': {'linux': final Map<Object?, Object?> linux}},
+    },
+  }) {
+    return linux['ffiPlugin'] == true && linux['pluginClass'] == null;
+  }
+  return false;
 }
 
 Future<void> _run(

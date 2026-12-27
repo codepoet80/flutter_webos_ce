@@ -26,11 +26,32 @@ void main() {
     );
   });
 
-  test('plugins with native Linux code are listed', () {
+  test('plugins with native Linux code are listed, FFI ones apart', () {
+    for (final (name, linux) in [
+      ('audio', 'pluginClass: AudioPlugin'),
+      ('sums', 'ffiPlugin: true'),
+      ('both', 'ffiPlugin: true\n        pluginClass: BothPlugin'),
+    ]) {
+      write('$name/pubspec.yaml', '''
+name: $name
+flutter:
+  plugin:
+    platforms:
+      linux:
+        $linux
+''');
+    }
+    String entry(String name, {bool native = true}) =>
+        '{"name":"$name","path":"${root.path}/$name/","native_build":$native}';
     write('.flutter-plugins-dependencies', '''
-{"plugins":{"linux":[{"name":"audio","native_build":true},{"name":"dart_only","native_build":false}],
-"android":[{"name":"other","native_build":true}]}}''');
-    expect(nativePluginsOf(root), ['audio']);
+{"plugins":{"linux":[${entry('audio')},${entry('sums')},${entry('both')},
+${entry('dart_only', native: false)}],"android":[${entry('other')}]}}''');
+    final plugins = nativePluginsOf(root);
+    expect(
+      [for (final plugin in plugins) (plugin.name, plugin.ffi)],
+      [('audio', false), ('sums', true), ('both', false)],
+    );
+    expect(plugins[1].path.path, '${root.path}/sums/');
     expect(nativePluginsOf(Directory('${root.path}/none')), isEmpty);
   });
 

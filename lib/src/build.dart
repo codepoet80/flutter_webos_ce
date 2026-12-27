@@ -6,8 +6,10 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
 import 'app_compiler.dart';
+import 'cmake_plugins.dart';
 import 'config.dart';
 import 'downloads.dart';
+import 'elf.dart';
 import 'engines.dart';
 import 'errors.dart';
 import 'flutter_sdk.dart';
@@ -73,10 +75,14 @@ Future<File> _package(
 ) async {
   progress('Compiling the app');
   final app = await compileApp(sdk, project, confirm: confirm, debug: debug);
-  if (app.nativePlugins.isNotEmpty) {
+  final platformPlugins = [
+    for (final plugin in app.nativePlugins)
+      if (!plugin.ffi) plugin.name,
+  ];
+  if (platformPlugins.isNotEmpty) {
     stderr.writeln(
-      'Warning: these plugins have native code and will not work on webOS yet: '
-      '${app.nativePlugins.join(', ')}',
+      'Warning: these plugins have a platform side and will not work on webOS '
+      'yet: ${platformPlugins.join(', ')}',
     );
   }
   final cacheRoot = defaultCacheRoot(Platform.environment);
@@ -108,18 +114,38 @@ Future<File> _package(
   addFallbackFont(files, app.fonts);
   final downloads = Cache(cacheRoot, confirm: confirm);
   progress('Building native code');
+  final sysroot = await assembleSysroot(downloads);
+  final work = Directory(
+    p.join(project.path, 'build', 'webos', 'intermediates'),
+  );
   addNativeLibraries(
     files,
     await buildNativeLibraries(
       project,
       dart: sdk.dart,
-      sysroot: await assembleSysroot(downloads),
+      sysroot: sysroot,
       ndk: ndk,
-      work: Directory(p.join(project.path, 'build', 'webos', 'intermediates')),
+      work: work,
       skip: config.skipNative,
       sqliteSource: () => sqliteSource(downloads),
     ),
   );
+  for (final library in await buildCmakePlugins(
+    [
+      for (final plugin in app.nativePlugins)
+        if (plugin.ffi && !config.skipNative.contains(plugin.name)) plugin,
+    ],
+    sysroot: sysroot,
+    ndk: ndk,
+    work: work,
+    environment: Platform.environment,
+  )) {
+    // Where the loader looks when Dart opens a library by its name.
+    files['lib/${p.basename(library.path)}'] = PackageFile(
+      reorderRelPlt(library.readAsBytesSync()),
+      executable: true,
+    );
+  }
   progress('Packaging');
   if (app.aot case final aot?) {
     add('app.so', aot);

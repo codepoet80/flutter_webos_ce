@@ -108,6 +108,24 @@ void main() {
     expect(data.findFile('$app/lib/libflutter_engine.so'), isNotNull);
   }, timeout: const Timeout(Duration(minutes: 8)));
 
+  test("an FFI plugin's CMake libraries are packaged", () async {
+    final root = Directory.systemTemp.createTempSync('build');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final project = Directory('${root.path}/ffi_app');
+    await createFfiPluginApp(project.path);
+    final ipk = await build(
+      project,
+      output: Directory('${root.path}/out'),
+      assumeYes: false,
+    );
+    const app = './usr/palm/applications/com.example.ffi-app';
+    final library = dataOf(ipk).findFile('$app/lib/libsum_plugin.so');
+    expect(library, isNotNull);
+    final header = library!.readBytes()!.sublist(0, 20);
+    expect(header.sublist(1, 4), ascii.encode('ELF'));
+    expect(header[18], 40, reason: 'built for ARM');
+  }, timeout: const Timeout(Duration(minutes: 8)));
+
   test("an app's native code is packaged and named to the engine", () async {
     final root = Directory.systemTemp.createTempSync('build');
     addTearDown(() => root.deleteSync(recursive: true));

@@ -72,7 +72,7 @@ vendor: You                      # default: Unknown
 icon: assets/icon64.png          # 64x64; default: a plain square
 splash_icon: assets/icon192.png  # 192x192, shown while starting
 required_memory: 192             # megabytes
-skip_native: [some_package]      # packages whose build scripts are not run
+skip_native: [some_package]      # packages whose native code is not built
 renderer: software               # if the GPU freezes the app; default: gpu
 notifications: true              # the app can post webOS banners
 ```
@@ -92,17 +92,21 @@ The files, service bus, notifications, lifecycle, keyboard and sound are describ
 
 Code a package builds with a build script (`hook/build.dart`) is compiled for webOS against
 glibc 2.19. A script that downloads ready-made libraries does so as in any Flutter build, without
-asking here. **Plugins that build native code with CMake are not compiled**, and the build warns
-about them.
+asking here.
 
 - `sqlite3`: SQLite's source is downloaded (after asking) and compiled, unless the app has its own
   `hooks: user_defines:`.
 - `flutter_soloud`: built without the Opus, Vorbis and Ogg FLAC libraries it would download.
 - C++ is compiled against Debian buster's libstdc++, linked into the library.
 
+FFI plugins that build their code with CMake (`ffiPlugin: true`) are built too, from the
+`linux/CMakeLists.txt` that `flutter build linux` uses. That needs CMake, on the path or from the
+Android SDK. Only libraries in the sysroot can be linked, so a plugin that looks for a desktop
+library will not build; `skip_native` leaves it out.
+
 ## Not supported
 
-Hot reload outside Lunacy, CMake plugins, plugins that need a platform side, audio recording,
+Hot reload outside Lunacy, plugins that need a platform side, audio recording,
 sharing the clipboard with other apps, and input methods that compose words. Plugins
 written in Dart are compiled in, but each needs trying on a device.
 
