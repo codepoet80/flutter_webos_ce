@@ -94,6 +94,9 @@ platform side, audio recording, sharing the
 clipboard with other apps, and input methods that compose words. Plugins
 written in Dart are compiled in, but each needs trying on a device.
 
+Fonts installed on the device are not used: text that names no font is drawn in Roboto, even on a
+TouchPad with fonts of its own.
+
 ## Reporting a problem
 
 Open an [issue](https://github.com/hanskokx/flutter_webos_ce/issues). A failed build prints what
