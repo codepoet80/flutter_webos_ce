@@ -12,6 +12,18 @@ typedef union {
   } key;
   uint8_t room[128];
 } SDL_Event;
+typedef struct {
+  int freq;
+  uint16_t format;
+  uint8_t channels, silence;
+  uint16_t samples, padding;
+  uint32_t size;
+  void (*callback)(void *, uint8_t *, int);
+  void *userdata;
+} SDL_AudioSpec;
+int SDL_OpenAudio(SDL_AudioSpec *, SDL_AudioSpec *);
+void SDL_PauseAudio(int);
+void SDL_CloseAudio(void);
 int SDL_Init(uint32_t);
 SDL_Surface *SDL_SetVideoMode(int, int, int, uint32_t);
 int SDL_GL_SetAttribute(int, int);

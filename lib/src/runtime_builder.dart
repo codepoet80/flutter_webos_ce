@@ -162,6 +162,21 @@ Future<Directory> buildRuntime({
     out('host_sw'),
   ]);
 
+  // What the sound library finds as JACK, its way out through the launcher.
+  await run(clang, [
+    ...hard,
+    '-shared',
+    '-fPIC',
+    source('host/jack.c'),
+    source('host/jack_connect.c'),
+    '-fuse-ld=$lld',
+    '-static-libgcc',
+    '-Wl,-soname,libjack.so.0',
+    '-lpthread',
+    '-o',
+    out('lib/libjack.so.0'),
+  ]);
+
   // The launcher: soft-float, linked against stand-ins for the device's libraries.
   Directory(object('sys/gnu')).createSync(recursive: true);
   File(source('launcher/stubs-soft.h'))
@@ -202,6 +217,7 @@ Future<Directory> buildRuntime({
     'input',
     'programs',
     'replay',
+    'audio',
   ]) {
     launcher.add(object('$name.o'));
     await run(clang, [

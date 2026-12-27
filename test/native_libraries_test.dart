@@ -15,6 +15,19 @@ void main() {
   setUp(() => root = Directory.systemTemp.createTempSync('native'));
   tearDown(() => root.deleteSync(recursive: true));
 
+  test('packages that would download are told to build from source', () async {
+    Future<File> source() async => File('${root.path}/sqlite3.c');
+    expect(await hookSettings({'sqlite3', 'flutter_soloud', 'other'}, source), {
+      'sqlite3': {
+        'source': 'source',
+        'path': '${root.path}/sqlite3.c',
+        'additional_flags': ['-Wl,--undefined-version'],
+      },
+      'flutter_soloud': {'no_xiph_libs': true},
+    });
+    expect(await hookSettings({'other'}, source), isEmpty);
+  });
+
   test('the engine is told where each library is, for webOS', () {
     final library = File('${root.path}/libanswer.so')..writeAsStringSync('so');
     final files = <String, PackageFile>{
@@ -74,6 +87,8 @@ void main(List<String> args) => build(args, (input, output) async {
 });
 ''');
       write('src/answer.cpp', '''
+#include <math.h>
+#include <cmath>
 #include <optional>
 #include <shared_mutex>
 #include <string>
@@ -85,7 +100,7 @@ extern "C" int answer(int x) {
   std::vector<std::string> words{"a", std::to_string(x)};
   std::optional<int> got;
   std::thread([&] { got = static_cast<int>(words[1].size()); }).join();
-  return got.value_or(0);
+  return std::isnan(1.0) || isinf(1.0) ? 0 : got.value_or(0);
 }
 ''');
       final dart = await FlutterSdk.locate();

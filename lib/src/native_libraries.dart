@@ -46,30 +46,23 @@ Future<Map<String, File>> buildNativeLibraries(
     p.join(p.dirname(p.dirname(config.path)), 'pubspec.yaml'),
   );
   var settings = workspace.uri;
-  if (sqliteSource != null &&
-      !skip.contains('sqlite3') &&
-      _packages(config).contains('sqlite3') &&
-      !_hasUserDefines(workspace)) {
-    final source = await sqliteSource();
-    final own = File(p.join(p.absolute(work.path), 'settings', 'pubspec.yaml'))
-      ..createSync(recursive: true)
-      ..writeAsStringSync(
-        jsonEncode({
-          'name': name,
-          'hooks': {
-            'user_defines': {
-              'sqlite3': {
-                'source': 'source',
-                'path': source.absolute.path,
-                // The package's list of names to export can be newer than
-                // this SQLite; the linker leaves out what is not there.
-                'additional_flags': ['-Wl,--undefined-version'],
-              },
-            },
-          },
-        }),
-      );
-    settings = own.uri;
+  if (!_hasUserDefines(workspace)) {
+    final defines = await hookSettings(
+      _packages(config).difference(skip),
+      sqliteSource,
+    );
+    if (defines.isNotEmpty) {
+      final own =
+          File(p.join(p.absolute(work.path), 'settings', 'pubspec.yaml'))
+            ..createSync(recursive: true)
+            ..writeAsStringSync(
+              jsonEncode({
+                'name': name,
+                'hooks': {'user_defines': defines},
+              }),
+            );
+      settings = own.uri;
+    }
   }
   if (skip.isNotEmpty) {
     layout = await PackageLayout.fromWorkingDirectory(
@@ -111,6 +104,25 @@ Future<Map<String, File>> buildNativeLibraries(
           code.id: File.fromUri(code.file!),
   };
 }
+
+/// What the build scripts of [packages] are told, so that they compile their
+/// code here instead of downloading it.
+Future<Map<String, Object>> hookSettings(
+  Set<String> packages,
+  Future<File> Function()? sqliteSource,
+) async => {
+  if (sqliteSource != null && packages.contains('sqlite3'))
+    'sqlite3': {
+      'source': 'source',
+      'path': (await sqliteSource()).absolute.path,
+      // The package's list of names to export can be newer than this SQLite;
+      // the linker leaves out what is not there.
+      'additional_flags': ['-Wl,--undefined-version'],
+    },
+  // Without the codec libraries it would download prebuilt.
+  if (packages.contains('flutter_soloud'))
+    'flutter_soloud': {'no_xiph_libs': true},
+};
 
 Set<String> _packages(File config) => {
   for (final package

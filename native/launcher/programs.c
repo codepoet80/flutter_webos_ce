@@ -90,15 +90,18 @@ int program_run(int server, const char *program, int software, const char *state
   int before = replay_frames(), frames = 0;
   double since = now(), first_frame = 0;
   for (;;) {
-    struct pollfd fds[4] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}};
-    poll(fds, 4, 4);
+    audio_ask();
+    struct pollfd fds[5] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}, {audio_socket(), POLLIN}};
+    poll(fds, 5, 4);
     uint32_t h[3];
+    if (fds[4].revents) audio_receive();
     if (fds[0].revents) {
       int fd = accept(server, NULL, NULL);
       char hello = 0;
       io_all(fd, &hello, 1, 0);
       if (hello == 'V') video = fd;
       else if (hello == 'G') gl = fd;
+      else if (hello == 'A') audio_start(fd);
       else close(fd);
     }
     if (fds[1].revents) {
@@ -139,6 +142,7 @@ int program_run(int server, const char *program, int software, const char *state
     }
   }
   close(out[0]);
+  audio_stop();
   if (video >= 0) close(video);
   if (gl >= 0) close(gl);
   if (picture) munmap(picture, width * height * 4);

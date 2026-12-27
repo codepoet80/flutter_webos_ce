@@ -14,6 +14,13 @@ int io_all(int fd, void *bytes, size_t n, int writing);
 
 // screen.c
 void keyboard(int on);
+
+// Sound: [socket] asks the app for it, and SDL plays it.
+void audio_start(int socket);
+void audio_stop(void);
+int audio_socket(void);
+void audio_ask(void);
+void audio_receive(void);
 int screen_open(void);
 void screen_show_picture(const uint8_t *rgbx);
 void screen_failed(void);

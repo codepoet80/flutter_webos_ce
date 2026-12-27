@@ -13,6 +13,10 @@ const _gcc = 'usr/lib/gcc/arm-linux-gnueabihf/8';
 /// Where the C++ headers and static library are, in a [sysroot].
 List<String> cppFlags(Directory sysroot) => [
   '-nostdinc++',
+  // The headers were set up for a newer glibc: this one declares isinf and
+  // isnan itself.
+  '-D_GLIBCXX_HAVE_OBSOLETE_ISINF=1',
+  '-D_GLIBCXX_HAVE_OBSOLETE_ISNAN=1',
   for (final headers in [
     'usr/include/c++/8',
     'usr/include/arm-linux-gnueabihf/c++/8',

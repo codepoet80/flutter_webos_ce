@@ -47,6 +47,7 @@ void main() {
         'lib/libdl.so.2',
         'lib/libpthread.so.0',
         'lib/librt.so.1',
+        'lib/libjack.so.0',
         'lib/libflutter_engine.so',
       ]) {
         expect(

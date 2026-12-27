@@ -47,7 +47,9 @@ Native code that a package builds with a build script (`hook/build.dart`) is com
 against glibc 2.19. A script that downloads ready-made libraries does so as it would in any Flutter
 build, without asking here. Plugins that build native code with CMake are not compiled.
 The sqlite3 package would download a ready-made library: the tool compiles SQLite's source
-instead, fetched after asking, unless the app has its own `hooks: user_defines:`.
+instead, fetched after asking, unless the app has its own `hooks: user_defines:`. flutter_soloud is built without the Opus,
+Vorbis and Ogg FLAC libraries it would download. C++ is compiled against Debian buster's
+libstdc++, which is linked into the library.
 
 webOS has no system fonts the engine can find, so the package gets the Flutter SDK's Roboto,
 under its own name and as Arial, unless the app bundles those. Text asking for a font the app
@@ -61,10 +63,15 @@ Text fields open the device's keyboard, and the back gesture goes back a page. T
 covers the bottom of the app, which is not told how much. Copy and paste, and words composed by
 an input method, do not work.
 
+## Sound
+
+A library that looks for JACK, as miniaudio does (flutter_soloud uses it), finds a stand-in
+that plays through the device's SDL at 44.1 kHz. Recording is not supported.
+
 ## Not supported yet
 
 Pause and resume, rotation and screen scaling,
-platform services, plugins with CMake native code, sound, and `flutter run`. Plugins written in Dart are
+platform services, plugins with CMake native code, and `flutter run`. Plugins written in Dart are
 compiled in, but none has been tried on a device.
 Apps built for Linux see `Platform.isLinux`.
 
