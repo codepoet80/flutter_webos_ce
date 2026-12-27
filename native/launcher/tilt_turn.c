@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 #include "tilt.h"
 
 int tilt_turn(int a0, int a1, int a2, int wide, int previous) {
@@ -9,4 +10,9 @@ int tilt_turn(int a0, int a1, int a2, int wide, int previous) {
   if (abs(up) > enough && abs(up) > abs(right)) return up > 0 ? 2 : 0;
   (void)a2;
   return previous;
+}
+
+int rotation_lock(const char *reply) {
+  const char *at = strstr(reply, "\"rotationLock\":");
+  return at ? atoi(at + strlen("\"rotationLock\":")) != 0 : -1;
 }

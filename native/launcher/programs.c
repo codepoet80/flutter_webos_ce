@@ -30,6 +30,22 @@ static void to_program(const char *message, size_t length) {
   io_all(program_socket, (void *)message, length, 1);
 }
 
+// The launcher's own call, for webOS's rotation lock: its number is not one an app would pick.
+#define LOCK_CALL "-2147483647"
+static int lock = -1;
+static void from_bus(const char *message, size_t length) {
+  const size_t id = strlen(LOCK_CALL "\n");
+  if (length < id || strncmp(message, LOCK_CALL "\n", id)) {
+    to_program(message, length);
+    return;
+  }
+  char json[BUS_MESSAGE + 1];
+  snprintf(json, sizeof json, "%.*s", (int)(length - id), message + id);
+  int says = rotation_lock(json);
+  if (says >= 0 && says != lock) say("launcher: the screen's rotation is %s", says ? "locked" : "free");
+  if (says >= 0) lock = says;
+}
+
 // Copies what a child prints into the log, a line at a time.
 static struct { char line[900]; int n; } printed;
 static int hear(int fd) {
@@ -103,6 +119,9 @@ int program_run(int server, const char *program, int software, const char *state
   }
   close(out[1]);
   bus_begin();
+  const char *ask = LOCK_CALL "\n1\npalm://com.palm.systemservice/getPreferences\n{\"keys\":[\"rotationLock\"],\"subscribe\":true}";
+  lock = -1;
+  bus_request(ask, strlen(ask), from_bus);
   int video = -1, gl = -1, pipe_fd = out[0], status = 0, result = FAILED;
   int before = replay_frames(), frames = 0;
   double since = now(), first_frame = 0;
@@ -114,7 +133,7 @@ int program_run(int server, const char *program, int software, const char *state
     struct pollfd fds[5 + BUS_FDS] = {{server, POLLIN}, {video, POLLIN}, {gl, POLLIN}, {pipe_fd, POLLIN}, {audio_socket(), POLLIN}};
     poll(fds, 5 + bus_fds(fds + 5), 4);
     program_socket = video;
-    bus_receive(to_program);
+    bus_receive(from_bus);
     uint32_t h[3];
     if (fds[4].revents) audio_receive();
     if (fds[0].revents) {
@@ -126,7 +145,8 @@ int program_run(int server, const char *program, int software, const char *state
       else if (hello == 'A') audio_start(fd);
       else close(fd);
     }
-    int now_held = video >= 0 ? tilt_read(width > height) : -1;
+    // Locked, the program keeps the turn it has. The answer comes at once where there is one.
+    int now_held = video >= 0 && lock != 1 && (!lock || now() - since > 1) ? tilt_read(width > height) : -1;
     if (now_held >= 0 && now_held != held) {
       uint32_t message[3] = {24 /* held */, held = now_held, 0};
       io_all(video, message, sizeof message, 1);

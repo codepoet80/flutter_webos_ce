@@ -27,4 +27,24 @@ int main(void) {
     );
     expect(out, '01233 01');
   });
+
+  test('the rotation lock preference says whether to hold the turn', () async {
+    final out = await runC(
+      r'''
+#include <stdio.h>
+#include "tilt.h"
+int main(void) {
+  printf("%d", rotation_lock("{\"returnValue\":true,\"rotationLock\":0}"));
+  printf(" %d", rotation_lock("{\"rotationLock\": 3, \"returnValue\":true}"));
+  // Lunacy leaves it out, and a refused call has none: nothing to go by.
+  printf(" %d", rotation_lock("{\"returnValue\":true}"));
+  printf(" %d", rotation_lock("{\"returnValue\":false,\"errorText\":\"rotationLock\"}"));
+  return 0;
+}
+''',
+      ['native/launcher/tilt_turn.c'],
+      'native/launcher',
+    );
+    expect(out, '0 1 -1 -1');
+  });
 }

@@ -53,7 +53,7 @@ screen. It may be too much or too little on a given device.
 ## The screen
 
 The interface is sized by the screen's density, and never narrower than 360 logical pixels. An app
-turns with the device, using the accelerometer, over a third of a second; `SystemChrome.setPreferredOrientations` limits
+turns with the device, using the accelerometer, over a third of a second, unless webOS's rotation lock (the `rotationLock` preference) is on. Lunacy does not tell apps about Android's rotation lock, so there the app turns regardless; `SystemChrome.setPreferredOrientations` limits
 which ways it turns. webOS is not told which way the app is drawing, so its own keyboard and
 banners may stay put.
 
