@@ -109,6 +109,27 @@ void main() {
     );
   });
 
+  test('the app can read its build number beside its version', () {
+    final ipk = buildIpk(
+      config: ProjectConfig(
+        id: 'com.example.app',
+        title: 'My App',
+        version: '1.0.0',
+        buildNumber: '45',
+        vendor: 'Me',
+        packageName: 'app',
+      ),
+      appFiles: {},
+    );
+    final info = untar(
+      arMembers(ipk)['data.tar.gz']!,
+    ).findFile('./usr/palm/applications/com.example.app/appinfo.json')!;
+    expect(
+      (jsonDecode(utf8.decode(info.readBytes()!)) as Map)['buildNumber'],
+      '45',
+    );
+  });
+
   test('notifications add a hidden app that posts banners', () {
     final ipk = buildIpk(
       config: ProjectConfig(
@@ -134,6 +155,8 @@ void main() {
       [info['id'], info['type'], info['noWindow'], info['visible']],
       ['com.example.app.notify', 'web', true, false],
     );
+    // Device Info lists it beside the app.
+    expect(info['title'], 'My App notifications');
     final page = utf8.decode(data.findFile('$helper/index.html')!.readBytes()!);
     expect(page, contains('addBannerMessage'));
     expect(page, contains('"com.example.app"'), reason: 'a tap opens the app');

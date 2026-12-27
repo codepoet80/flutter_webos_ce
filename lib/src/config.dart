@@ -11,6 +11,7 @@ class ProjectConfig {
     required this.id,
     required this.title,
     required this.version,
+    this.buildNumber = '',
     required this.vendor,
     required this.packageName,
     this.icon,
@@ -23,6 +24,9 @@ class ProjectConfig {
 
   final String id, title, version, vendor, packageName;
   final File? icon;
+
+  /// What follows `+` in pubspec.yaml's version, or nothing.
+  final String buildNumber;
 
   /// The larger picture shown while the app starts.
   final File? splashIcon;
@@ -65,6 +69,7 @@ class ProjectConfig {
         '"$version" is not a webOS version. Use three numbers, such as 1.0.0.',
       );
     }
+    final build = '${pubspec['version'] ?? ''}'.split('+');
     File? image(String key) {
       final path = settings[key];
       if (path == null) return null;
@@ -104,6 +109,7 @@ class ProjectConfig {
       id: id,
       title: line('title', name),
       version: version,
+      buildNumber: build.length > 1 ? build.last : '',
       vendor: line('vendor', 'Unknown'),
       packageName: name,
       icon: image('icon'),

@@ -33,6 +33,8 @@ Uint8List buildIpk({
         'id': config.id,
         'title': config.title,
         'version': config.version,
+        // Not webOS's: package_info_plus_webos reads it.
+        if (config.buildNumber.isNotEmpty) 'buildNumber': config.buildNumber,
         'vendor': config.vendor,
         'type': 'pdk',
         'main': 'launcher',
@@ -60,7 +62,7 @@ Uint8List buildIpk({
     data['$folder/appinfo.json'] = text(
       jsonEncode({
         'id': helper,
-        'title': config.title,
+        'title': '${config.title} notifications',
         'version': config.version,
         'vendor': config.vendor,
         'type': 'web',

@@ -49,6 +49,18 @@ void main() {
     expect(ProjectConfig.load(project).version, '1.2.3');
   });
 
+  test("the pubspec's build number is kept", () {
+    final root = Directory.systemTemp.createTempSync('config');
+    addTearDown(() => root.deleteSync(recursive: true));
+    File pubspec(String version) =>
+        File('${root.path}/pubspec.yaml')
+          ..writeAsStringSync('name: app\nversion: $version\n');
+    pubspec('1.2.3+45');
+    expect(ProjectConfig.load(root).buildNumber, '45');
+    pubspec('1.2.3-beta.1');
+    expect(ProjectConfig.load(root).buildNumber, '');
+  });
+
   test('bad id is named', () {
     write('pubspec.yaml', 'name: a\n');
     write('flutter_webos_ce.yaml', 'id: Not_An_Id\n');

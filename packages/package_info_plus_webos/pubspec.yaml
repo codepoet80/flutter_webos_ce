@@ -1,0 +1,21 @@
+name: package_info_plus_webos
+description: The webOS side of package_info_plus, for apps built with flutter_webos_ce.
+version: 0.1.0
+repository: https://github.com/hanskokx/flutter_webos_ce
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:
+  flutter:
+    sdk: flutter
+  package_info_plus_platform_interface: ">=3.0.0 <5.0.0"
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+flutter:
+  plugin:
+    implements: package_info_plus
+    platforms:
+      webos:
+        dartPluginClass: PackageInfoWebOS

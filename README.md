@@ -116,6 +116,7 @@ its own, in Dart. This repository has:
 | Plugin | Add | |
 | --- | --- | --- |
 | `url_launcher` | `url_launcher_webos` | `http`, `https`, `mailto` and `tel` links |
+| `package_info_plus` | `package_info_plus_webos` | name, ID, version and build number |
 
 ```yaml
 dependencies:
