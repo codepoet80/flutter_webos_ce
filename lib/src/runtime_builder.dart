@@ -14,7 +14,7 @@ import 'ndk.dart';
 import 'sysroot.dart';
 
 /// Bump when the commands below change, so that cached runtimes are rebuilt.
-const _recipe = 1;
+const _recipe = 2;
 
 const _glibc = {
   'ld-2.19.so': ['ld', 'ld-linux-armhf.so.3'],
@@ -279,7 +279,12 @@ Future<Directory> buildRuntime({
     '--allow-shlib-undefined',
   ]);
 
-  for (final name in ['launcher', 'flutter_host', 'host_sw']) {
+  for (final name in [
+    'launcher',
+    'flutter_host',
+    'host_sw',
+    'lib/libjack.so.0',
+  ]) {
     final file = File(out(name));
     file.writeAsBytesSync(reorderRelPlt(file.readAsBytesSync()));
   }

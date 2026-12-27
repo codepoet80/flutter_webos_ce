@@ -68,6 +68,7 @@ void main() {
         'launcher',
         'flutter_host',
         'host_sw',
+        'lib/libjack.so.0',
         'lib/libflutter_engine.so',
       ]) {
         final Uint8List bytes = File('${runtime.path}/$file').readAsBytesSync();

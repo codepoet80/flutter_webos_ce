@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 import 'downloads.dart';
+import 'elf.dart';
 import 'errors.dart';
 import 'ipk.dart';
 import 'ndk.dart';
@@ -96,13 +97,18 @@ Future<Map<String, File>> buildNativeLibraries(
   if (result.isFailure) {
     throw BuildError("A package's native code did not build for webOS.\n$log");
   }
-  return {
+  final libraries = {
     for (final asset in result.success.encodedAssets)
       if (asset.isCodeAsset)
         if (asset.asCodeAsset case final code
             when code.linkMode is DynamicLoadingBundled)
           code.id: File.fromUri(code.file!),
   };
+  // The loader on the device needs the same change to these as to the engine.
+  for (final library in libraries.values) {
+    library.writeAsBytesSync(reorderRelPlt(library.readAsBytesSync()));
+  }
+  return libraries;
 }
 
 /// What the build scripts of [packages] are told, so that they compile their

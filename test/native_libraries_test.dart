@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_webos_ce/src/downloads.dart';
+import 'package:flutter_webos_ce/src/elf.dart';
 import 'package:flutter_webos_ce/src/flutter_sdk.dart';
 import 'package:flutter_webos_ce/src/ipk.dart';
 import 'package:flutter_webos_ce/src/native_libraries.dart';
@@ -124,6 +125,8 @@ extern "C" int answer(int x) {
       final library = latin1.decode(libraries.values.single.readAsBytesSync());
       // The device has no C++ library to go with it.
       expect(library, isNot(contains('libstdc++.so')));
+      final bytes = libraries.values.single.readAsBytesSync();
+      expect(reorderRelPlt(bytes), bytes, reason: 'table order');
     },
     tags: 'slow',
     timeout: const Timeout(Duration(minutes: 8)),
@@ -194,6 +197,7 @@ double answer(double x) {
       final header = libraries.values.single.readAsBytesSync();
       expect(header.sublist(1, 4), ascii.encode('ELF'));
       expect(header[18], 40, reason: 'ARM');
+      expect(reorderRelPlt(header), header, reason: 'table order');
       final flags = ByteData.sublistView(header).getUint32(36, Endian.little);
       expect(flags & 0x400, 0x400, reason: 'hard float');
     },
