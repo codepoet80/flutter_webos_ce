@@ -109,6 +109,8 @@ Future<CompiledApp> compileApp(
     '--aot',
     '--tfa',
     '-Ddart.vm.product=true',
+    // What `bool.fromEnvironment('FLUTTER_WEBOS')` reads in the app.
+    '-DFLUTTER_WEBOS=true',
     '--packages',
     findPackageConfig(project).path,
     '--output-dill',

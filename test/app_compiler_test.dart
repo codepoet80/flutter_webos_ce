@@ -97,6 +97,36 @@ void main() {
   });
 
   test(
+    'the app can tell at compile time that it is built for webOS',
+    () async {
+      final project = '${root.path}/flagged';
+      final created = await Process.run('flutter', [
+        'create',
+        '--platforms',
+        'linux',
+        project,
+      ]);
+      expect(created.exitCode, 0, reason: '${created.stderr}');
+      File('$project/lib/main.dart').writeAsStringSync('''
+void main() => print(
+  const bool.fromEnvironment('FLUTTER_WEBOS') ? 'built-for-webos' : 'elsewhere',
+);
+''');
+      final app = await compileApp(
+        await FlutterSdk.locate(),
+        Directory(project),
+        confirm: (_) => false,
+      );
+      expect(
+        latin1.decode(app.aot.readAsBytesSync()),
+        contains('built-for-webos'),
+      );
+    },
+    tags: 'slow',
+    timeout: const Timeout(Duration(minutes: 8)),
+  );
+
+  test(
     "a Dart plugin's Linux implementation reaches the program",
     () async {
       final project = '${root.path}/plugged';
