@@ -57,7 +57,13 @@ Future<Map<String, File>> buildNativeLibraries(
           'name': name,
           'hooks': {
             'user_defines': {
-              'sqlite3': {'source': 'source', 'path': source.absolute.path},
+              'sqlite3': {
+                'source': 'source',
+                'path': source.absolute.path,
+                // The package's list of names to export can be newer than
+                // this SQLite; the linker leaves out what is not there.
+                'additional_flags': ['-Wl,--undefined-version'],
+              },
             },
           },
         }),

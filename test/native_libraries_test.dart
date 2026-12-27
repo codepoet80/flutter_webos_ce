@@ -134,6 +134,13 @@ $settings''');
     name: 'sqlite3',
     assetName: 'sqlite3.dart',
     sources: [path?.toFilePath() ?? 'src/own.c'],
+    // Like sqlite3's script, exports a list of names, one of which this
+    // source does not have.
+    flags: [
+      '-Wl,--version-script=${input.packageRoot.toFilePath()}src/names.map',
+      ...?(input.userDefines['additional_flags'] as List?)?.cast<String>(),
+      if (path == null) '-Wl,--undefined-version',
+    ],
   ).run(input: input, output: output);
 ''',
           ),
@@ -159,6 +166,10 @@ $script});
         write(
           'sqlite3/src/own.c',
           'int from_the_package(void) { return 1; }\n',
+        );
+        write(
+          'sqlite3/src/names.map',
+          '{ global: from_the_package; from_the_tool; newer_name; local: *; };\n',
         );
         write('given/sqlite3.c', 'int from_the_tool(void) { return 2; }\n');
         final dart = await FlutterSdk.locate();
