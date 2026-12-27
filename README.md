@@ -137,7 +137,9 @@ flutter:
         dartPluginClass: UrlLauncherWebOS
 ```
 
-To call a webOS service, use `WebOSBus` from `packages/webos_bus`. Code in C or C++ can be called
+To call a webOS service, use `WebOSBus` from `packages/webos_bus`. An app that depends on it beside
+a plugin package from here has to give both git entries the same `ref:`, a commit, or `pub get` cannot
+resolve them. Code in C or C++ can be called
 through FFI.
 
 ## Not supported
