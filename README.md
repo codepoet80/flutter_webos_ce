@@ -69,7 +69,7 @@ notifications: true              # the app can post webOS banners
 `Platform.isLinux` is true on webOS. To tell it apart:
 
 ```dart
-const isWebOS = bool.fromEnvironment('FLUTTER_WEBOS');
+const kIsWebOS = bool.fromEnvironment('FLUTTER_WEBOS');
 ```
 
 The files, service bus, notifications, lifecycle, keyboard and sound are described in
