@@ -17,8 +17,8 @@ const _faces = [
 
 /// Where the engine looks for system fonts, and where in the app's folder it is
 /// told to look instead. Text that names no font family is drawn from these
-/// alone. The app's folder holds Roboto, and a link to the device's Arial: a
-/// TouchPad has it, and the engine takes Arial when it can.
+/// alone, so there has to be one, and then it is drawn like any other text
+/// whose family is missing: in the app's Arial or its stand-in.
 const _engineFonts = '/usr/share/fonts/';
 const _appFonts = 'sysfonts/';
 
@@ -53,7 +53,6 @@ void addFallbackFont(Map<String, PackageFile> files, Directory materialFonts) {
       File(p.join(materialFonts.path, name)).readAsBytesSync(),
     );
   }
-  files['${_appFonts}arial.ttf'] = PackageFile.link('${_engineFonts}arial.ttf');
   if (missing.isEmpty) return;
   final fonts = <Map<String, Object>>[];
   for (final (face, style) in _faces) {
@@ -64,9 +63,37 @@ void addFallbackFont(Map<String, PackageFile> files, Directory materialFonts) {
     fonts.add({'asset': 'fonts/$name', ...style});
   }
   families.addAll([
-    for (final family in missing) {'family': family, 'fonts': fonts},
+    for (final family in missing)
+      {
+        'family': family,
+        'fonts': family == 'Arial' ? _standInArial(files, fonts) : fonts,
+      },
   ]);
   files[_manifest] = PackageFile(
     Uint8List.fromList(utf8.encode(jsonEncode(families))),
   );
+}
+
+/// The device's own Arial, which a TouchPad has, ahead of Roboto's faces. Where
+/// a link leads nowhere the engine passes over it. Medium is left to Roboto, so
+/// that a device with Arial does not draw it beside Arial's other weights.
+List<Map<String, Object>> _standInArial(
+  Map<String, PackageFile> files,
+  List<Map<String, Object>> roboto,
+) {
+  const device = [
+    ('arial', <String, Object>{}),
+    ('arialbd', <String, Object>{'weight': 700}),
+  ];
+  for (final (name, _) in device) {
+    files['flutter_assets/fonts/device-$name.ttf'] = PackageFile.link(
+      '$_engineFonts$name.ttf',
+    );
+  }
+  return [
+    for (final (name, style) in device)
+      {'asset': 'fonts/device-$name.ttf', ...style},
+    for (final face in roboto)
+      if (face['weight'] != 500) face,
+  ];
 }

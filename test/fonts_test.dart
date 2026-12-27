@@ -43,10 +43,10 @@ void main() {
     final files = appWith(['MaterialIcons']);
     addFallbackFont(files, fonts);
     expect(families(files).length, 3);
-    for (final name in ['Roboto', 'Arial']) {
+    for (final (name, count) in [('Roboto', 4), ('Arial', 5)]) {
       final faces = (family(files, name)['fonts']! as List)
           .cast<Map<String, Object?>>();
-      expect(faces.length, 4);
+      expect(faces.length, count);
       for (final face in faces) {
         expect(files, contains('flutter_assets/${face['asset']}'));
       }
@@ -59,7 +59,7 @@ void main() {
     expect((family(files, 'Roboto')['fonts']! as List).single, {
       'asset': 'fonts/own-Roboto.ttf',
     });
-    expect((family(files, 'Arial')['fonts']! as List).length, 4);
+    expect((family(files, 'Arial')['fonts']! as List).length, 5);
   });
 
   test("an app's own Roboto and Arial are left alone", () {
@@ -81,16 +81,25 @@ void main() {
       'sysfonts/Roboto-Italic.ttf',
       'sysfonts/Roboto-Medium.ttf',
       'sysfonts/Roboto-Bold.ttf',
-      'sysfonts/arial.ttf',
     ]);
   });
 
-  // The engine takes Arial over Roboto where the link leads somewhere, as it
-  // does on a TouchPad.
-  test("the device's Arial is linked beside them", () {
+  // A link that leads nowhere is passed over, and Roboto's face stands in.
+  test("the device's Arial comes before Roboto in the stand-in", () {
     final files = appWith(['MaterialIcons']);
     addFallbackFont(files, fonts);
-    expect(files['sysfonts/arial.ttf']!.link, '/usr/share/fonts/arial.ttf');
+    expect((family(files, 'Arial')['fonts']! as List).take(3), [
+      {'asset': 'fonts/device-arial.ttf'},
+      {'asset': 'fonts/device-arialbd.ttf', 'weight': 700},
+      {'asset': 'fonts/Roboto-Regular.ttf'},
+    ]);
+    for (final name in ['arial', 'arialbd']) {
+      expect(
+        files['flutter_assets/fonts/device-$name.ttf']!.link,
+        '/usr/share/fonts/$name.ttf',
+      );
+    }
+    expect((family(files, 'Roboto')['fonts']! as List).length, 4);
   });
 
   test('the engine is told to look for system fonts in the app', () {

@@ -77,8 +77,11 @@ webOS has no system fonts the engine can find, so the package gets the Flutter S
 its own name and as Arial, unless the app bundles those. Text asking for a font the app does not
 have is drawn in Arial's stand-in.
 
-Text that names no font at all, as the labels of Flutter's desktop menus do, is drawn from the
-system fonts only. The build changes the engine to look for those in the app's `sysfonts/` folder.
-The package puts Roboto there, and a link to the device's `/usr/share/fonts/arial.ttf`: where that
-file exists, as on a TouchPad, such text is drawn in Arial, and elsewhere in Roboto. No other font
-installed on the device is used.
+Text that names no font at all, as the labels of Flutter's desktop menus do, needs the engine to
+have some system font, so the build changes it to look in the app's `sysfonts/` folder, where the
+package puts Roboto. Such text is then drawn like text whose font is missing: in Arial's stand-in.
+
+The stand-in lists the device's own `/usr/share/fonts/arial.ttf` and `arialbd.ttf` first, as links
+in the package. A TouchPad has those files, so it draws in real Arial; where a link leads nowhere,
+Roboto is used. Lunacy drops links when it installs a package, so there it is always Roboto. No
+other font installed on the device is used.

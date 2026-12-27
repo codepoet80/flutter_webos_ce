@@ -94,7 +94,8 @@ platform side, audio recording, sharing the
 clipboard with other apps, and input methods that compose words. Plugins
 written in Dart are compiled in, but each needs trying on a device.
 
-Of the fonts installed on the device only Arial is used, for text that names no font.
+Of the fonts installed on the device only Arial is used, as the stand-in for fonts the app does not
+have. Lunacy uses Roboto instead.
 
 ## Reporting a problem
 
